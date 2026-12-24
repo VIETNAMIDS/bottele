@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 
 REPO = "VIETNAMIDS/bottele"
 API_URL = "https://apibuffmxh.ruaxbonz.com/api/v1/free"
-LINK_URL = "https://ruaxbonz.com/bottelevip-link.php"
+LINK_URL = "https://ruaxbonz.com/api/v1/free/bottelevip/install"
 ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.py", "installer.py", "version.json", "README.md", "run.bat", "run.sh", "config.example.json"}
 REQUIRED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.py", "version.json", "config.example.json"}
 

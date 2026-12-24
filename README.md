@@ -28,7 +28,7 @@ Token API được lưu trong `config.json` trên máy chạy bot; file này đ�
 
 ## Xác nhận cài đặt
 
-Installer xác minh token bot bằng Telegram `getMe`, sau đó gửi Free API token và username bot qua HTTPS tới `https://ruaxbonz.com/bottelevip-link.php`. Máy chủ tìm Telegram user gắn với Free API token và bot chính gửi nút xác nhận. Bot token không được gửi lên máy chủ. Endpoint và callback của bot chính cần được triển khai cùng project.
+Installer xác minh token bot bằng Telegram `getMe`, sau đó gửi Free API token và username bot qua HTTPS tới `https://ruaxbonz.com/api/v1/free/bottelevip/install`. Máy chủ tìm Telegram user gắn với Free API token và bot chính gửi nút xác nhận. Bot token không được gửi lên máy chủ. Endpoint và callback của bot chính cần được triển khai cùng project.
 
 ## Cập nhật GitHub
 
