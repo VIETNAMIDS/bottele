@@ -19,6 +19,8 @@ Token API được lưu trong `config.json` trên máy chạy bot; file này đ�
 - `/video https://www.tiktok.com/@user/video/123`: tra thông tin video.
 - Tin nhắn `tiktok @username` trong group cũng tra được mà không cần tag bot.
 - `/updates on` trong chat riêng: nhận báo trước khi có bản mới được tự cài; `/updates off` để ngừng.
+- `/version`: xem phiên bản đang chạy.
+- `/apistatus` trong chat riêng: kiểm tra kết nối và token Free API.
 - `/install`: nhận `installer.py`; chạy `python installer.py` để tải bản release, nhập token Telegram và Free API token rồi khởi chạy bot.
 - `/taibot` trong bot chính: nhận file cài đặt.
 

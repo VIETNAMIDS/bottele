@@ -47,8 +47,17 @@ def send_installer(tg, chat_id, config):
 
 def api_error(exc, item):
     error = str(exc).lower()
-    if any(value in error for value in ("unauthorized", "invalid_token", "invalid token", "invalid_api_key")):
+    if any(value in error for value in ("bad_key", "unauthorized", "invalid_token", "invalid token", "invalid_api_key")):
         return "🔐 <b>Free API token không hợp lệ hoặc đã bị đổi.</b> Chạy lại installer.py và nhập token hiện tại lấy từ <code>/freeapi</code>."
     if "rate_limit" in error:
         return "⏳ <b>Free API đang giới hạn lượt gọi.</b> Đợi một phút rồi thử lại."
     return f"⚠️ <b>API chưa lấy được thông tin {item}.</b> Lỗi: <code>{html.escape(str(exc)[:120])}</code>. Thử lại sau ít phút."
+
+
+def api_status(tg, api, chat_id):
+    try:
+        api.account()
+        version = json.loads((ROOT / "version.json").read_text(encoding="utf-8")).get("version", "?")
+        tg.send(chat_id, f"🟢 Free API kết nối được, token hợp lệ.\nBot: <code>v{html.escape(str(version))}</code>")
+    except Exception as exc:
+        tg.send(chat_id, api_error(exc, "token Free API") + "\nChạy <code>/version</code> để xem bản đang chạy.")

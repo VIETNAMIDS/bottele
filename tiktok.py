@@ -21,10 +21,11 @@ class TikTokAPI:
                 data = json.loads(res.read())
         except urllib.error.HTTPError as exc:
             try:
-                data = json.loads(exc.read())
+                body = json.loads(exc.read())
+                reason = body.get("error") or body.get("message") or "service_unavailable"
             except Exception:
-                data = {}
-            raise RuntimeError(str(data.get("error", "service_unavailable"))) from exc
+                reason = "service_unavailable"
+            raise RuntimeError("HTTP " + str(exc.code) + " " + str(reason)) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise RuntimeError("service_unavailable") from exc
         if data.get("ok") is False or data.get("success") is False or data.get("error"):
@@ -41,3 +42,21 @@ class TikTokAPI:
 
     def video(self, url):
         return self.request("video", ("url", url))
+
+    def account(self):
+        req = urllib.request.Request(self.endpoint.rstrip("/") + "/me", headers={"Authorization": "Bearer " + self.token, "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as res:
+                data = json.loads(res.read())
+        except urllib.error.HTTPError as exc:
+            try:
+                body = json.loads(exc.read())
+                reason = body.get("error") or body.get("message") or "request_failed"
+            except Exception:
+                reason = "request_failed"
+            raise RuntimeError("HTTP " + str(exc.code) + " " + str(reason)) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise RuntimeError("network_unavailable") from exc
+        if data.get("ok") is False or data.get("error"):
+            raise RuntimeError(str(data.get("error") or data.get("message") or "request_failed"))
+        return data

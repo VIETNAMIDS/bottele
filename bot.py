@@ -1,4 +1,5 @@
 import json
+import html
 import os
 import re
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 from tg import Telegram
 from tiktok import TikTokAPI
 from views import api_error, em, menu, profile, remind_subscribers, send_installer, update_subscriber, video
+from features import api_status
 from updater import check
 
 
@@ -125,6 +127,16 @@ def handle(tg, api, update, config):
         show_video(tg, api, chat_id, text)
         return
     command, arg = parse_command(text)
+    if command == "/version":
+        version = json.loads((ROOT / "version.json").read_text(encoding="utf-8")).get("version", "?")
+        tg.send(chat_id, "Phiên bản bot: <code>v" + html.escape(str(version)) + "</code>")
+        return
+    if command in ("/apistatus", "/checkapi"):
+        if message["chat"].get("type") != "private":
+            tg.send(chat_id, "Mở chat riêng với bot rồi dùng <code>/apistatus</code>.")
+        else:
+            api_status(tg, api, chat_id)
+        return
     if command == "/updates":
         if message["chat"].get("type") != "private":
             tg.send(chat_id, "Mở chat riêng với bot rồi dùng <code>/updates on</code> để nhận nhắc cập nhật.")
