@@ -1,0 +1,7 @@
+{
+  "telegram_token": "",
+  "owner_api_token": "",
+  "api_url": "https://YOUR-DOMAIN/bottelevip/tiktok-profile-api.php",
+  "github_repo": "VIETNAMIDS/bottele",
+  "update_interval_seconds": 1800
+}
