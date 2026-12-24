@@ -1,4 +1,3 @@
-import getpass
 import io
 import json
 import os
@@ -54,11 +53,16 @@ def extract(data, destination):
 
 def main():
     print("Bottelevip installer")
-    token = getpass.getpass("Telegram bot token: ").strip()
-    api_token = getpass.getpass("Free API token từ /freeapi: ").strip()
+    print("Token sẽ hiển thị trong terminal khi nhập; đừng chia sẻ màn hình lúc cài.")
+    token = input("Telegram bot token (paste accepted): ").strip()
+    api_token = input("Free API token từ /freeapi (paste accepted): ").strip()
     api_url = input("Free API URL [" + API_URL + "]: ").strip() or API_URL
-    if not token or not api_token or not api_url.startswith("https://"):
-        raise RuntimeError("Token và URL HTTPS đều bắt buộc.")
+    if not token:
+        raise RuntimeError("Telegram bot token đang trống; chạy lại và dán token.")
+    if not api_token:
+        raise RuntimeError("Free API token đang trống; lấy token bằng /freeapi rồi chạy lại.")
+    if not api_url.startswith("https://"):
+        raise RuntimeError("API URL phải bắt đầu bằng https://.")
     tag, archive = latest_archive()
     target = Path.home() / "bottelevip"
     extract(archive, target)

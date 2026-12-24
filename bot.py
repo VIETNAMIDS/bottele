@@ -133,7 +133,7 @@ def send_installer(tg, chat_id, config):
     repo = config.get("github_repo", "VIETNAMIDS/bottele")
     url = "https://raw.githubusercontent.com/" + repo + "/main/installer.py"
     api_url = html.escape(str(config.get("api_url", "")))
-    caption = f"📥 <b>BỘ CÀI BOT TELEGRAM</b>\nLưu file này, chạy <code>python installer.py</code>. Nhập token Telegram và API token do admin cấp; URL API mặc định: <code>{api_url}</code>. Cần Python 3."
+    caption = f"📥 <b>BỘ CÀI BOT TELEGRAM</b>\nLưu file này, chạy <code>python installer.py</code>. Nhập token Telegram và Free API token từ <code>/freeapi</code>; URL API mặc định: <code>{api_url}</code>. Token sẽ hiện trong terminal khi nhập. Cần Python 3."
     try:
         tg.call("sendDocument", {"chat_id": chat_id, "document": url, "caption": caption, "parse_mode": "HTML"})
     except Exception:
