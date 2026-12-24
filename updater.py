@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parent
-ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "version.json", "README.md", "run.bat", "run.sh", "config.example.json"}
+ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "installer.py", "version.json", "README.md", "run.bat", "run.sh", "config.example.json"}
 REQUIRED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "version.json"}
 
 

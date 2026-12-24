@@ -23,8 +23,9 @@ def menu():
     text += "Dùng lệnh trong group, không cần tag bot.</blockquote>\n\n"
     text += "<code>/tiktok @username</code> · hồ sơ\n"
     text += "<code>/video link</code> · thông tin video\n"
+    text += "<code>/install</code> · tải bộ cài bot\n"
     text += "<code>/updates on</code> · nhắc khi có bản mới"
-    keyboard = [[{"text": "🔎 Hồ sơ", "callback_data": "ask_profile"}, {"text": "🎬 Video", "callback_data": "ask_video"}]]
+    keyboard = [[{"text": "🔎 Hồ sơ", "callback_data": "ask_profile"}, {"text": "🎬 Video", "callback_data": "ask_video"}], [{"text": "📥 Cài bot riêng", "callback_data": "install"}]]
     return text, keyboard
 
 

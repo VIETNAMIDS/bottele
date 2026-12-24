@@ -1,4 +1,5 @@
 import json
+import html
 import os
 import re
 import sys
@@ -127,7 +128,18 @@ def show_video(tg, api, chat_id, raw):
         tg.edit(chat_id, loading["message_id"], "⚠️ <b>Không lấy được thông tin video.</b> Kiểm tra link rồi thử lại.")
 
 
-def handle(tg, api, update):
+def send_installer(tg, chat_id, config):
+    repo = config.get("github_repo", "VIETNAMIDS/bottele")
+    url = "https://raw.githubusercontent.com/" + repo + "/main/installer.py"
+    api_url = html.escape(str(config.get("api_url", "")))
+    caption = f"📥 <b>BỘ CÀI BOT TELEGRAM</b>\nLưu file này, chạy <code>python installer.py</code>. Nhập token Telegram và API token do admin cấp; URL API mặc định: <code>{api_url}</code>. Cần Python 3."
+    try:
+        tg.call("sendDocument", {"chat_id": chat_id, "document": url, "caption": caption, "parse_mode": "HTML"})
+    except Exception:
+        tg.send(chat_id, caption + "\n" + url)
+
+
+def handle(tg, api, update, config):
     if "callback_query" in update:
         cb = update["callback_query"]
         chat_id = cb.get("message", {}).get("chat", {}).get("id")
@@ -140,6 +152,8 @@ def handle(tg, api, update):
         elif action == "menu":
             text, keyboard = menu()
             tg.send(chat_id, text, keyboard)
+        elif action == "install":
+            send_installer(tg, chat_id, config)
         return
     message = update.get("message") or update.get("edited_message")
     if not message or not isinstance(message.get("text"), str):
@@ -164,6 +178,9 @@ def handle(tg, api, update):
             tg.send(chat_id, "Đã bật nhắc cập nhật." if enabled else "Đã tắt nhắc cập nhật.")
         else:
             tg.send(chat_id, "Dùng <code>/updates on</code> hoặc <code>/updates off</code> trong chat riêng.")
+        return
+    if command in ("/install", "/cai"):
+        send_installer(tg, chat_id, config)
         return
     if command in ("/start", "/help", "/menu", "/tiktok") and not arg:
         body, keyboard = menu()
@@ -194,7 +211,7 @@ def main():
             for update in updates:
                 offset = max(offset, int(update["update_id"]) + 1)
                 try:
-                    handle(tg, api, update)
+                    handle(tg, api, update, config)
                 except Exception as exc:
                     print("update_error:", str(exc)[:160])
         except KeyboardInterrupt:

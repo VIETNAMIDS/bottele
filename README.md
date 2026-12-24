@@ -21,6 +21,7 @@ Token gateway TikTok chỉ được dùng ở máy chủ. Không đưa token đ�
 - `/video https://www.tiktok.com/@user/video/123`: tra thông tin video.
 - Tin nhắn `tiktok @username` trong group cũng tra được mà không cần tag bot.
 - `/updates on` trong chat riêng: nhận báo trước khi có bản mới được tự cài; `/updates off` để ngừng.
+- `/install`: nhận `installer.py`; chạy `python installer.py` để tải bản release, nhập token Telegram, API token và URL HTTPS do admin cấp rồi khởi chạy bot.
 
 Để bắt lệnh tin nhắn thường trong group, tắt Group Privacy của bot trong BotFather rồi thêm bot vào group.
 
