@@ -5,7 +5,7 @@ Bot Telegram đa nền tảng, dùng Python 3 và thư viện chuẩn. Bot tra h
 ## Cấu hình
 
 1. Trong bot chính, chạy `/freeapi` để lấy Free API token riêng.
-2. Chạy `installer.py` do lệnh `/taibot` gửi và nhập token Telegram từ BotFather cùng Free API token.
+2. Chạy file `installer.py` duy nhất do lệnh `/taibot` gửi. File sẽ hiện tiến độ tải code từ GitHub, rồi hỏi token Telegram từ BotFather cùng Free API token.
 3. Installer tải bản release, tạo `config.json` và khởi chạy bot. Token sẽ hiển thị trong terminal khi nhập; tránh chia sẻ màn hình lúc cài.
 4. Chạy `run.bat` trên Windows hoặc `sh run.sh` trên Linux/macOS/Android Termux để mở lại bot sau này.
 

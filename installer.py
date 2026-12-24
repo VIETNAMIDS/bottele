@@ -17,24 +17,40 @@ ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.p
 REQUIRED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.py", "version.json", "config.example.json"}
 
 
-def fetch(url):
+def fetch(url, label):
+    print(label, flush=True)
     request = urllib.request.Request(url, headers={"User-Agent": "bottelevip-installer", "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(request, timeout=40) as response:
-        data = response.read(30_000_001)
-    if len(data) > 30_000_000:
-        raise RuntimeError("Gói tải về vượt giới hạn.")
-    return data
+        total = int(response.headers.get("Content-Length", 0))
+        chunks = []
+        size = 0
+        while True:
+            chunk = response.read(131072)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+            if size > 30_000_000:
+                raise RuntimeError("Gói tải về vượt giới hạn.")
+            progress = f"{size / 1024:.0f} KB"
+            if total:
+                progress += f" / {total / 1024:.0f} KB ({size * 100 // total}%)"
+            print("\r  " + progress + "   ", end="", flush=True)
+    print()
+    return b"".join(chunks)
 
 
 def latest_archive():
-    info = json.loads(fetch("https://api.github.com/repos/" + REPO + "/releases/latest"))
+    info = json.loads(fetch("https://api.github.com/repos/" + REPO + "/releases/latest", "Đang kiểm tra bản mới trên GitHub..."))
     tag = str(info.get("tag_name", ""))
     if not tag or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for char in tag):
         raise RuntimeError("Không tìm thấy bản phát hành hợp lệ.")
-    return tag, fetch("https://api.github.com/repos/" + REPO + "/zipball/" + tag)
+    archive = fetch("https://api.github.com/repos/" + REPO + "/zipball/" + tag, "Đang tải mã bot " + tag + "...")
+    return tag, archive
 
 
 def extract(data, destination):
+    print("Đang giải nén và cài code bot vào " + str(destination) + "...", flush=True)
     files = {}
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for item in archive.infolist():
@@ -52,7 +68,7 @@ def extract(data, destination):
 
 
 def main():
-    print("Bottelevip installer")
+    print("Bottelevip — bộ cài một file", flush=True)
     print("Token sẽ hiển thị trong terminal khi nhập; đừng chia sẻ màn hình lúc cài.")
     token = input("Telegram bot token (paste accepted): ").strip()
     api_token = input("Free API token từ /freeapi (paste accepted): ").strip()
@@ -63,12 +79,13 @@ def main():
         raise RuntimeError("Free API token đang trống; lấy token bằng /freeapi rồi chạy lại.")
     if not api_url.startswith("https://"):
         raise RuntimeError("API URL phải bắt đầu bằng https://.")
+    print("Không cần cài thêm thư viện pip; bot dùng thư viện chuẩn Python.", flush=True)
     tag, archive = latest_archive()
     target = Path.home() / "bottelevip"
     extract(archive, target)
     config = {"telegram_token": token, "api_token": api_token, "api_url": api_url, "github_repo": REPO, "update_interval_seconds": 1800}
     (target / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("Đã cài phiên bản " + tag + " tại " + str(target))
+    print("Đã cài phiên bản " + tag + ". Đang khởi động bot...", flush=True)
     subprocess.call([sys.executable, str(target / "bot.py")], cwd=str(target))
 
 
