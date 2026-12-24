@@ -1,4 +1,3 @@
-import html
 import json
 from pathlib import Path
 
@@ -37,8 +36,7 @@ def remind_subscribers(tg, version, release_url):
 def send_installer(tg, chat_id, config):
     repo = config.get("github_repo", "VIETNAMIDS/bottele")
     url = "https://raw.githubusercontent.com/" + repo + "/main/installer.py"
-    api_url = html.escape(str(config.get("api_url", "")))
-    caption = f"📥 <b>BỘ CÀI BOT TELEGRAM</b>\nLưu file này, chạy <code>python installer.py</code>. Nhập token Telegram và Free API token từ <code>/freeapi</code>; URL API mặc định: <code>{api_url}</code>. Token sẽ hiện trong terminal khi nhập. Cần Python 3."
+    caption = "📥 <b>BỘ CÀI BOT TELEGRAM</b>\nLưu file này, chạy <code>python installer.py</code>. Chỉ cần nhập token Telegram và Free API token từ <code>/freeapi</code>; địa chỉ API đã có sẵn trong bộ cài. Cần Python 3."
     try:
         tg.call("sendDocument", {"chat_id": chat_id, "document": url, "caption": caption, "parse_mode": "HTML"})
     except Exception:

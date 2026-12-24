@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 
 REPO = "VIETNAMIDS/bottele"
 API_URL = "https://apibuffmxh.ruaxbonz.com/api/v1/free"
-LINK_URL = "https://ruaxbonz.com/api/v1/free/bottelevip/install"
+LINK_URL = "https://ruaxbonz.com/webgeminippro/bottelevip-link.php"
 ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.py", "installer.py", "version.json", "README.md", "run.bat", "run.sh", "config.example.json"}
 REQUIRED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.py", "version.json", "config.example.json"}
 
@@ -126,13 +126,11 @@ def main():
     print("Token sẽ hiển thị trong terminal khi nhập; đừng chia sẻ màn hình lúc cài.")
     token = input("Telegram bot token (paste accepted): ").strip()
     api_token = input("Free API token từ /freeapi (paste accepted): ").strip()
-    api_url = input("Free API URL [" + API_URL + "]: ").strip() or API_URL
     if not token:
         raise RuntimeError("Telegram bot token đang trống; chạy lại và dán token.")
     if not api_token:
         raise RuntimeError("Free API token đang trống; lấy token bằng /freeapi rồi chạy lại.")
-    if not api_url.startswith("https://"):
-        raise RuntimeError("API URL phải bắt đầu bằng https://.")
+    print("Free API đã được cài sẵn: " + API_URL, flush=True)
     print("Không cần cài thêm thư viện pip; bot dùng thư viện chuẩn Python.", flush=True)
     print("Đang xác minh token bot Telegram...", flush=True)
     bot_username = verify_bot_token(token)
@@ -140,7 +138,7 @@ def main():
     tag, archive = latest_archive()
     target = Path.home() / "bottelevip"
     extract(archive, target)
-    config = {"telegram_token": token, "api_token": api_token, "api_url": api_url, "github_repo": REPO, "update_interval_seconds": 1800}
+    config = {"telegram_token": token, "api_token": api_token, "api_url": API_URL, "github_repo": REPO, "update_interval_seconds": 1800}
     (target / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Đã cài phiên bản " + tag + ". Đang khởi động bot...", flush=True)
     subprocess.call([sys.executable, str(target / "bot.py")], cwd=str(target))
