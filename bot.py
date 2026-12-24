@@ -1,5 +1,4 @@
 import json
-import html
 import os
 import re
 import sys
@@ -9,6 +8,7 @@ from tg import Telegram
 from tiktok import TikTokAPI
 from views import em, menu, profile, video
 from updater import check
+from features import api_error, remind_subscribers, send_installer, update_subscriber
 
 
 ROOT = Path(__file__).resolve().parent
@@ -57,39 +57,6 @@ def username_from(value):
     return value if re.fullmatch(r"[A-Za-z0-9._]{2,32}", value) else ""
 
 
-def subscribers_path():
-    return ROOT / "subscribers.json"
-
-
-def update_subscriber(chat_id, enabled):
-    path = subscribers_path()
-    try:
-        items = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        items = []
-    current = {str(value) for value in items if str(value).lstrip("-").isdigit()}
-    if enabled:
-        current.add(str(chat_id))
-    else:
-        current.discard(str(chat_id))
-    path.write_text(json.dumps(sorted(current), ensure_ascii=False), encoding="utf-8")
-
-
-def remind_subscribers(tg, version, release_url):
-    try:
-        items = json.loads(subscribers_path().read_text(encoding="utf-8"))
-    except Exception:
-        items = []
-    text = "🔔 <b>CÓ BẢN CẬP NHẬT MỚI</b>\n\n"
-    text += f"Bot sắp tải và khởi động lại với phiên bản <b>{version}</b>. Bot có thể tạm ngừng phản hồi trong lúc cập nhật."
-    keyboard = [[{"text": "📦 Xem bản phát hành", "url": release_url}]] if release_url.startswith("https://github.com/") else None
-    for chat_id in items:
-        try:
-            tg.send(int(chat_id), text, keyboard)
-        except Exception:
-            continue
-
-
 def show_profile(tg, api, chat_id, raw):
     username = username_from(raw)
     if not username:
@@ -106,8 +73,8 @@ def show_profile(tg, api, chat_id, raw):
             except Exception:
                 pass
         tg.edit(chat_id, loading["message_id"], text, keyboard)
-    except Exception:
-        tg.edit(chat_id, loading["message_id"], "⚠️ <b>API tra hồ sơ đang bận.</b> Thử lại sau ít phút.")
+    except Exception as exc:
+        tg.edit(chat_id, loading["message_id"], api_error(exc, "hồ sơ"))
 
 
 def show_video(tg, api, chat_id, raw):
@@ -125,19 +92,8 @@ def show_video(tg, api, chat_id, raw):
             except Exception:
                 pass
         tg.edit(chat_id, loading["message_id"], text, keyboard)
-    except Exception:
-        tg.edit(chat_id, loading["message_id"], "⚠️ <b>Không lấy được thông tin video.</b> Kiểm tra link rồi thử lại.")
-
-
-def send_installer(tg, chat_id, config):
-    repo = config.get("github_repo", "VIETNAMIDS/bottele")
-    url = "https://raw.githubusercontent.com/" + repo + "/main/installer.py"
-    api_url = html.escape(str(config.get("api_url", "")))
-    caption = f"📥 <b>BỘ CÀI BOT TELEGRAM</b>\nLưu file này, chạy <code>python installer.py</code>. Nhập token Telegram và Free API token từ <code>/freeapi</code>; URL API mặc định: <code>{api_url}</code>. Token sẽ hiện trong terminal khi nhập. Cần Python 3."
-    try:
-        tg.call("sendDocument", {"chat_id": chat_id, "document": url, "caption": caption, "parse_mode": "HTML"})
-    except Exception:
-        tg.send(chat_id, caption + "\n" + url)
+    except Exception as exc:
+        tg.edit(chat_id, loading["message_id"], api_error(exc, "video"))
 
 
 def handle(tg, api, update, config):

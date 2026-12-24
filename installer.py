@@ -13,8 +13,8 @@ from pathlib import Path, PurePosixPath
 
 REPO = "VIETNAMIDS/bottele"
 API_URL = "https://apibuffmxh.ruaxbonz.com/api/v1/free"
-ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "installer.py", "version.json", "README.md", "run.bat", "run.sh", "config.example.json"}
-REQUIRED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "version.json", "config.example.json"}
+ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.py", "installer.py", "version.json", "README.md", "run.bat", "run.sh", "config.example.json"}
+REQUIRED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "features.py", "version.json", "config.example.json"}
 
 
 def fetch(url):
