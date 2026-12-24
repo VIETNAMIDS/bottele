@@ -20,10 +20,11 @@ def load_config():
     if not path.is_file():
         raise RuntimeError("Copy config.example.json to config.json and add your tokens.")
     data = json.loads(path.read_text(encoding="utf-8"))
-    for key, env in (("telegram_token", "TELEGRAM_BOT_TOKEN"), ("owner_api_token", "TIKTOK_PROFILE_API_TOKEN")):
+    for key, env in (("telegram_token", "TELEGRAM_BOT_TOKEN"), ("api_token", "TIKTOK_FREE_API_TOKEN")):
         data[key] = os.getenv(env) or data.get(key, "")
-    if not data.get("telegram_token") or not data.get("owner_api_token") or not data.get("api_url"):
-        raise RuntimeError("Set telegram_token, owner_api_token and api_url in config.json.")
+    data["api_token"] = data.get("api_token") or data.get("owner_api_token", "")
+    if not data.get("telegram_token") or not data.get("api_token") or not data.get("api_url"):
+        raise RuntimeError("Set telegram_token, api_token and api_url in config.json.")
     return data
 
 
@@ -196,7 +197,7 @@ def handle(tg, api, update, config):
 def main():
     config = load_config()
     tg = Telegram(config["telegram_token"])
-    api = TikTokAPI(config["api_url"], config["owner_api_token"])
+    api = TikTokAPI(config["api_url"], config["api_token"])
     offset = 0
     next_update = 0
     interval = max(300, int(config.get("update_interval_seconds", 1800)))

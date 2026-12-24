@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 
 REPO = "VIETNAMIDS/bottele"
+API_URL = "https://apibuffmxh.ruaxbonz.com/api/v1/free"
 ALLOWED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "installer.py", "version.json", "README.md", "run.bat", "run.sh", "config.example.json"}
 REQUIRED = {"bot.py", "tg.py", "tiktok.py", "views.py", "updater.py", "version.json", "config.example.json"}
 
@@ -54,14 +55,14 @@ def extract(data, destination):
 def main():
     print("Bottelevip installer")
     token = getpass.getpass("Telegram bot token: ").strip()
-    owner_token = getpass.getpass("API token do admin cấp: ").strip()
-    api_url = input("URL API do admin cấp: ").strip()
-    if not token or not owner_token or not api_url.startswith("https://"):
+    api_token = getpass.getpass("Free API token từ /freeapi: ").strip()
+    api_url = input("Free API URL [" + API_URL + "]: ").strip() or API_URL
+    if not token or not api_token or not api_url.startswith("https://"):
         raise RuntimeError("Token và URL HTTPS đều bắt buộc.")
     tag, archive = latest_archive()
     target = Path.home() / "bottelevip"
     extract(archive, target)
-    config = {"telegram_token": token, "owner_api_token": owner_token, "api_url": api_url, "github_repo": REPO, "update_interval_seconds": 1800}
+    config = {"telegram_token": token, "api_token": api_token, "api_url": api_url, "github_repo": REPO, "update_interval_seconds": 1800}
     (target / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Đã cài phiên bản " + tag + " tại " + str(target))
     subprocess.call([sys.executable, str(target / "bot.py")], cwd=str(target))

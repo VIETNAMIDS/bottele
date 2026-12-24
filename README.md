@@ -4,14 +4,12 @@ Bot Telegram đa nền tảng, dùng Python 3 và thư viện chuẩn. Bot tra h
 
 ## Cấu hình
 
-1. Trên máy chủ chứa project, chạy `php bottelevip/issue-token.php` một lần. Lưu token được in ra để cấp cho bot client. Lệnh này thay token cũ.
-2. Đưa project lên HTTPS. API nằm tại `/bottelevip/tiktok-profile-api.php`.
-3. Tạo `config.json` từ `config.example.json` trên máy chạy bot.
-4. Điền token BotFather vào `telegram_token`, token chủ vào `owner_api_token`, URL API thật vào `api_url`.
-5. Điền `OWNER/REPOSITORY` sau khi đưa thư mục lên GitHub.
-6. Chạy `run.bat` trên Windows hoặc `sh run.sh` trên Linux/macOS/Android Termux.
+1. Trong bot chính, chạy `/freeapi` để lấy Free API token riêng.
+2. Chạy `installer.py` do lệnh `/taibot` gửi và nhập token Telegram từ BotFather cùng Free API token.
+3. Installer tải bản release, tạo `config.json` và khởi chạy bot.
+4. Chạy `run.bat` trên Windows hoặc `sh run.sh` trên Linux/macOS/Android Termux để mở lại bot sau này.
 
-Token gateway TikTok chỉ được dùng ở máy chủ. Không đưa token đó vào GitHub hay gửi cho người cài bot.
+Token API được lưu trong `config.json` trên máy chạy bot; file này được `.gitignore` loại khỏi Git.
 
 ## Lệnh
 
@@ -21,14 +19,11 @@ Token gateway TikTok chỉ được dùng ở máy chủ. Không đưa token đ�
 - `/video https://www.tiktok.com/@user/video/123`: tra thông tin video.
 - Tin nhắn `tiktok @username` trong group cũng tra được mà không cần tag bot.
 - `/updates on` trong chat riêng: nhận báo trước khi có bản mới được tự cài; `/updates off` để ngừng.
-- `/install`: nhận `installer.py`; chạy `python installer.py` để tải bản release, nhập token Telegram, API token và URL HTTPS do admin cấp rồi khởi chạy bot.
+- `/install`: nhận `installer.py`; chạy `python installer.py` để tải bản release, nhập token Telegram và Free API token rồi khởi chạy bot.
+- `/taibot` trong bot chính: nhận file cài đặt.
 
 Để bắt lệnh tin nhắn thường trong group, tắt Group Privacy của bot trong BotFather rồi thêm bot vào group.
 
 ## Cập nhật GitHub
 
-Bot kiểm tra GitHub Releases theo khoảng thời gian trong `update_interval_seconds`. Tạo release có tag như `v0.1.1`, đồng thời cập nhật `version.json`. Bot tải source archive qua HTTPS, chỉ thay các file trong danh sách cho phép và giữ nguyên `config.json`, sau đó tự khởi động lại.
-
-## API server token
-
-`issue-token.php` chỉ chạy bằng CLI. Mỗi lần chạy tạo token mới và ghi vào file secrets ngoài webroot; token cũ lập tức mất hiệu lực. Endpoint giới hạn 30 tra cứu mỗi phút cho mỗi IP.
+Bot kiểm tra GitHub Releases theo khoảng thời gian trong `update_interval_seconds`. Tạo release có tag như `v0.1.2`, đồng thời cập nhật `version.json`. Bot tải source archive qua HTTPS, chỉ thay các file trong danh sách cho phép và giữ nguyên `config.json`, sau đó tự khởi động lại.
