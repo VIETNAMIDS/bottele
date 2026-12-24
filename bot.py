@@ -6,9 +6,8 @@ import time
 from pathlib import Path
 from tg import Telegram
 from tiktok import TikTokAPI
-from views import em, menu, profile, video
+from views import api_error, em, menu, profile, remind_subscribers, send_installer, update_subscriber, video
 from updater import check
-from features import api_error, remind_subscribers, send_installer, update_subscriber
 
 
 ROOT = Path(__file__).resolve().parent
