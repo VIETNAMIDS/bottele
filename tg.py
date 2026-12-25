@@ -48,7 +48,12 @@ class Telegram:
         data = {"chat_id": chat_id, "message_id": message_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
         if keyboard:
             data["reply_markup"] = {"inline_keyboard": keyboard}
-        return self.call("editMessageText", data)
+        try:
+            return self.call("editMessageText", data)
+        except Exception as exc:
+            if "message is not modified" in str(exc).lower():
+                return None
+            raise
 
     def photo(self, chat_id, photo, caption, keyboard=None):
         data = {"chat_id": chat_id, "photo": photo, "caption": caption, "parse_mode": "HTML"}

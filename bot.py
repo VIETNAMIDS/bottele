@@ -3,11 +3,12 @@ import html
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 from tg import Telegram
 from tiktok import TikTokAPI
-from views import api_error, em, menu, profile, remind_subscribers, send_installer, update_subscriber, video
+from views import api_error, em, follow_job, jobs_view, menu, profile, queue_view, remind_subscribers, send_installer, update_subscriber, video
 from features import api_status
 from updater import check
 
@@ -40,6 +41,10 @@ def parse_command(text):
     if text.lower().startswith("tiktok "):
         value = text[7:].strip()
         return ("/video" if is_video_link(value) else "/profile"), value
+    if text.lower().startswith("buff "):
+        return "/buff", text[5:].strip()
+    if text.lower().startswith("follow "):
+        return "/buff", text[7:].strip()
     if "tiktok.com/" in text.lower():
         return ("/video" if is_video_link(text) else "/profile"), text
     return "", ""
@@ -97,6 +102,66 @@ def show_video(tg, api, chat_id, raw):
         tg.edit(chat_id, loading["message_id"], api_error(exc, "video"))
 
 
+def poll_follow_job(tg, api, chat_id, message_id, job_id):
+    last_sig = ""
+    deadline = time.monotonic() + 200
+    while time.monotonic() < deadline:
+        time.sleep(4)
+        try:
+            job = api.job(job_id=job_id)
+        except Exception:
+            continue
+        sig = f"{job.get('status')}|{job.get('stage')}|{job.get('slot')}|{job.get('queue_position')}|{job.get('after')}"
+        if sig != last_sig:
+            last_sig = sig
+            text, keyboard = follow_job(job)
+            try:
+                tg.edit(chat_id, message_id, text, keyboard)
+            except Exception:
+                pass
+        if job.get("finished"):
+            break
+
+
+def start_follow_job(tg, api, chat_id, raw):
+    username = username_from(raw)
+    if not username:
+        tg.send(chat_id, "Nhập <code>/buff @username</code> để buff follow TikTok.")
+        return
+    loading = tg.send(chat_id, em("⌛") + f" <b>ĐANG GỬI YÊU CẦU BUFF FOLLOW @{html.escape(username)}...</b>")
+    try:
+        job = api.follow(username)
+        text, keyboard = follow_job(job)
+        tg.edit(chat_id, loading["message_id"], text, keyboard)
+        job_id = str(job.get("job_id") or "")
+        if job_id and not job.get("finished"):
+            threading.Thread(
+                target=poll_follow_job,
+                args=(tg, api, chat_id, loading["message_id"], job_id),
+                daemon=True,
+            ).start()
+    except Exception as exc:
+        tg.edit(chat_id, loading["message_id"], api_error(exc, "buff follow"))
+
+
+def show_queue(tg, api, chat_id):
+    loading = tg.send(chat_id, "📋 <b>ĐANG TẢI DANH SÁCH CHỜ...</b>")
+    try:
+        text, keyboard = queue_view(api.queue())
+        tg.edit(chat_id, loading["message_id"], text, keyboard)
+    except Exception as exc:
+        tg.edit(chat_id, loading["message_id"], api_error(exc, "danh sách chờ"))
+
+
+def show_jobs(tg, api, chat_id):
+    loading = tg.send(chat_id, "📊 <b>ĐANG TẢI DANH SÁCH ĐƠN...</b>")
+    try:
+        text, keyboard = jobs_view(api.jobs(limit=12))
+        tg.edit(chat_id, loading["message_id"], text, keyboard)
+    except Exception as exc:
+        tg.edit(chat_id, loading["message_id"], api_error(exc, "danh sách đơn"))
+
+
 def handle(tg, api, update, config):
     if "callback_query" in update:
         cb = update["callback_query"]
@@ -104,9 +169,25 @@ def handle(tg, api, update, config):
         user_id = cb.get("from", {}).get("id")
         action = cb.get("data", "")
         tg.answer(cb["id"])
-        if action in ("ask_profile", "ask_video"):
+        if action in ("ask_profile", "ask_video", "ask_follow"):
             PENDING[(chat_id, user_id)] = action
-            tg.send(chat_id, "Gửi @username để tra hồ sơ." if action == "ask_profile" else "Gửi link video TikTok để tra.")
+            prompts = {
+                "ask_profile": "Gửi @username để tra hồ sơ.",
+                "ask_video": "Gửi link video TikTok để tra.",
+                "ask_follow": "Gửi @username TikTok cần buff follow.",
+            }
+            tg.send(chat_id, prompts[action])
+        elif action.startswith("buff_follow:"):
+            start_follow_job(tg, api, chat_id, action.split(":", 1)[1])
+        elif action == "show_queue":
+            show_queue(tg, api, chat_id)
+        elif action.startswith("refresh_job:"):
+            jid = action.split(":", 1)[1]
+            try:
+                text, keyboard = follow_job(api.job(job_id=jid))
+                tg.edit(chat_id, cb.get("message", {}).get("message_id"), text, keyboard)
+            except Exception as exc:
+                tg.send(chat_id, api_error(exc, "trạng thái đơn"))
         elif action == "menu":
             text, keyboard = menu()
             tg.send(chat_id, text, keyboard)
@@ -125,6 +206,9 @@ def handle(tg, api, update, config):
         return
     if pending == "ask_video":
         show_video(tg, api, chat_id, text)
+        return
+    if pending == "ask_follow":
+        start_follow_job(tg, api, chat_id, text)
         return
     command, arg = parse_command(text)
     if command == "/version":
@@ -157,6 +241,12 @@ def handle(tg, api, update, config):
         show_video(tg, api, chat_id, arg)
     elif command in ("/profile", "/tiktokinfo", "/tiktok"):
         show_profile(tg, api, chat_id, arg)
+    elif command in ("/buff", "/follow", "/bufffollow", "/xtiktok"):
+        start_follow_job(tg, api, chat_id, arg)
+    elif command in ("/queue", "/hangdoi", "/cho"):
+        show_queue(tg, api, chat_id)
+    elif command in ("/jobs", "/trangthai"):
+        show_jobs(tg, api, chat_id)
     elif command == "/video":
         show_video(tg, api, chat_id, arg)
 
@@ -164,7 +254,10 @@ def handle(tg, api, update, config):
 def main():
     config = load_config()
     tg = Telegram(config["telegram_token"])
-    api = TikTokAPI(config["api_url"], config["api_token"])
+    me = tg.call("getMe", {}) or {}
+    bot_username = str(me.get("username") or "").lstrip("@")
+    api = TikTokAPI(config["api_url"], config["api_token"], bot_username=bot_username)
+    api.ensure_bot_confirmed()
     offset = 0
     next_update = 0
     interval = max(300, int(config.get("update_interval_seconds", 1800)))

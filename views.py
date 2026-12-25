@@ -47,12 +47,19 @@ def send_installer(tg, chat_id, config):
 
 
 def api_error(exc, item):
-    error = str(exc).lower()
+    msg = str(exc)
+    error = msg.lower()
     if any(value in error for value in ("unauthorized", "invalid_token", "invalid token", "invalid_api_key")):
         return "🔐 <b>Free API token không hợp lệ hoặc đã bị đổi.</b> Chạy lại installer.py và nhập token hiện tại lấy từ <code>/freeapi</code>."
+    if "bot_not_confirmed" in error or "chưa được xác nhận" in error:
+        return "🔐 <b>Bot chưa được xác nhận quyền dùng API.</b> API đã gửi nút <b>✅ Xác nhận</b> sang bot gốc (<code>@bonzzvip_bot</code>) — hãy bấm xác nhận rồi thử lại."
     if "rate_limit" in error:
         return "⏳ <b>Free API đang giới hạn lượt gọi.</b> Đợi một phút rồi thử lại."
-    return f"⚠️ <b>API chưa lấy được thông tin {item}.</b> Lỗi: <code>{html.escape(str(exc)[:120])}</code>. Thử lại sau ít phút."
+    if "cooldown" in error or "đang chờ cooldown" in error:
+        return f"⏳ <b>Đang trong thời gian chờ (Cooldown)</b>\n<blockquote>{html.escape(msg)}</blockquote>"
+    if "electron_offline" in error:
+        return "⚠️ <b>Máy chủ buff tạm thời chưa bật.</b> Vui lòng thử lại sau ít phút."
+    return f"⚠️ <b>API chưa xử lý được {item}.</b> Lỗi: <code>{html.escape(msg[:160])}</code>"
 
 
 def em(symbol):
@@ -71,13 +78,20 @@ def number(value):
 
 def menu():
     text = em("🎵") + " <b>BOT TIKTOK</b> " + em("🔎") + "\n\n"
-    text += "<blockquote>Tra cứu hồ sơ và thông tin video TikTok công khai.\n"
+    text += "<blockquote>Tra cứu hồ sơ, thông tin video &amp; Buff Follow TikTok tự động theo hàng đợi 3 slot.\n"
     text += "Dùng lệnh trong group, không cần tag bot.</blockquote>\n\n"
-    text += "<code>/tiktok @username</code> · hồ sơ\n"
+    text += "<code>/buff @username</code> · buff follow (chờ theo lượt)\n"
+    text += "<code>/queue</code> · xem danh sách chờ &amp; 3 slot\n"
+    text += "<code>/jobs</code> · xem đơn đang chạy / thành công / lỗi\n"
+    text += "<code>/tiktok @username</code> · tra hồ sơ\n"
     text += "<code>/video link</code> · thông tin video\n"
     text += "<code>/install</code> · tải bộ cài bot\n"
     text += "<code>/updates on</code> · nhắc khi có bản mới"
-    keyboard = [[{"text": "🔎 Hồ sơ", "callback_data": "ask_profile"}, {"text": "🎬 Video", "callback_data": "ask_video"}], [{"text": "📥 Cài bot riêng", "callback_data": "install"}]]
+    keyboard = [
+        [{"text": "🚀 Buff Follow", "callback_data": "ask_follow"}, {"text": "📋 Hàng đợi", "callback_data": "show_queue"}],
+        [{"text": "🔎 Hồ sơ", "callback_data": "ask_profile"}, {"text": "🎬 Video", "callback_data": "ask_video"}],
+        [{"text": "📥 Cài bot riêng", "callback_data": "install"}],
+    ]
     return text, keyboard
 
 
@@ -97,7 +111,10 @@ def profile(data):
     text += f"🎬 Video: <b>{number(data.get('videos'))}</b>\n"
     text += f"🆔 ID: <code>{html.escape(str(data.get('user_id') or '—'))}</code>\n"
     text += f"📝 Bio: <i>{bio[:400]}</i></blockquote>"
-    keyboard = [[{"text": "Mở TikTok", "url": "https://www.tiktok.com/@" + handle}]]
+    keyboard = [[
+        {"text": "🚀 Buff Follow", "callback_data": "buff_follow:" + handle},
+        {"text": "Mở TikTok", "url": "https://www.tiktok.com/@" + handle},
+    ]]
     return text, keyboard, str(data.get("avatarUrl") or "")
 
 
@@ -130,3 +147,107 @@ def video(data, url):
     cover = str(data.get("cover") or data.get("animated_cover") or "")
     keyboard = [[{"text": "Mở video", "url": url}]]
     return text, keyboard, cover
+
+
+def follow_job(data):
+    job_id = html.escape(str(data.get("job_id") or ""))
+    username = html.escape(str(data.get("username") or "").lstrip("@"))
+    status = str(data.get("status") or "queued")
+    stage = str(data.get("stage") or "queued")
+    stage_text = html.escape(str(data.get("stage_text") or data.get("message") or "Đang xử lý..."))
+    slot = int(data.get("slot") or 0)
+    qpos = int(data.get("queue_position") or 0)
+    elapsed = int(data.get("elapsed_seconds") or 0)
+
+    if status == "success" or stage == "done":
+        title = em("✅") + " <b>BUFF FOLLOW THÀNH CÔNG</b>"
+    elif status == "failed":
+        title = "⚠️ <b>BUFF FOLLOW THẤT BẠI</b>"
+    elif status == "queued":
+        title = em("⌛") + f" <b>ĐANG XẾP HÀNG CHỜ (VỊ TRÍ #{qpos or '?'})</b>"
+    else:
+        title = "🚀 <b>BOT ĐANG BUFF FOLLOW</b>" + (f" · <code>SLOT #{slot}/3</code>" if slot else "")
+
+    lines = [
+        f"• 🎯 <b>Tài khoản:</b> <code>@{username}</code>",
+        f"• 🔄 <b>Trạng thái:</b> {stage_text}",
+    ]
+    if data.get("before") is not None or data.get("after") is not None:
+        before = number(data.get("before"))
+        after = number(data.get("after"))
+        gained = data.get("gained")
+        gain_txt = f" (+{number(gained)})" if gained not in (None, "", 0) else ""
+        lines.append(f"• 📈 <b>Followers:</b> <code>{before}</code> → <b>{after}</b>{gain_txt}")
+    if data.get("cooldown"):
+        lines.append(f"• ⏱ <b>Cooldown:</b> <code>{html.escape(str(data.get('cooldown')))}</code>")
+    if elapsed > 0:
+        lines.append(f"• 🕒 <b>Thời gian:</b> <code>{elapsed}s</code>")
+    if job_id:
+        lines.append(f"• 🆔 <b>Mã đơn:</b> <code>{job_id}</code>")
+
+    text = f"{title}\n\n<blockquote>" + "\n".join(lines) + "</blockquote>"
+    keyboard = []
+    if not data.get("finished") and job_id:
+        keyboard.append([
+            {"text": "🔄 Cập nhật ngay", "callback_data": "refresh_job:" + job_id},
+            {"text": "📋 Danh sách chờ", "callback_data": "show_queue"},
+        ])
+    else:
+        keyboard.append([
+            {"text": "🚀 Buff tiếp", "callback_data": "ask_follow"},
+            {"text": "📋 Danh sách chờ", "callback_data": "show_queue"},
+        ])
+    return text, keyboard
+
+
+def queue_view(data):
+    busy = int(data.get("slots_busy") or 0)
+    total = int(data.get("slots_total") or 3)
+    qlen = int(data.get("queue_length") or 0)
+    alive = bool(data.get("electron_alive", True))
+    slots = data.get("slots") or []
+    queue = data.get("queue") or []
+
+    text = f"📋 <b>DANH SÁCH CHỜ &amp; SLOT ĐANG BUFF ({busy}/{total})</b>\n"
+    text += f"• Máy chủ Electron: {'🟢 Online' if alive else '🔴 Offline'}\n\n"
+    if slots:
+        text += "<b>⚡ Đang chạy:</b>\n<blockquote>"
+        for s in slots:
+            u = html.escape(str(s.get("username") or "—"))
+            st = html.escape(str(s.get("stage_text") or s.get("stage") or "Đang chạy"))
+            el = int(s.get("elapsed_seconds") or 0)
+            text += f"• Slot #{s.get('slot', '?')}: <code>@{u}</code> ({el}s) — {st}\n"
+        text = text.rstrip() + "</blockquote>\n\n"
+    else:
+        text += "<blockquote>🟢 Hiện cả 3 slot đều đang trống.</blockquote>\n\n"
+
+    if queue:
+        text += f"<b>⏳ Hàng đợi ({qlen}):</b>\n<blockquote>"
+        for q in queue[:15]:
+            u = html.escape(str(q.get("username") or "—"))
+            w = int(q.get("waited_seconds") or 0)
+            text += f"#{q.get('position', '?')} · <code>@{u}</code> (chờ {w}s)\n"
+        text = text.rstrip() + "</blockquote>"
+    else:
+        text += "<i>Không có đơn nào đang xếp hàng chờ.</i>"
+
+    keyboard = [[{"text": "🔄 Làm mới", "callback_data": "show_queue"}, {"text": "🚀 Buff Follow", "callback_data": "ask_follow"}]]
+    return text, keyboard
+
+
+def jobs_view(data):
+    items = data.get("jobs") or []
+    text = f"📊 <b>ĐƠN BUFF GẦN ĐÂY ({len(items)})</b>\n\n"
+    if not items:
+        text += "<blockquote>Chưa có đơn buff nào gần đây.</blockquote>"
+    else:
+        text += "<blockquote>"
+        for j in items[:12]:
+            st = str(j.get("status") or "")
+            icon = "✅" if st == "success" else ("❌" if st == "failed" else ("⏳" if st == "queued" else "🚀"))
+            u = html.escape(str(j.get("username") or "—"))
+            msg = html.escape(str(j.get("stage_text") or st)[:60])
+            text += f"{icon} <code>@{u}</code> — {msg}\n"
+        text = text.rstrip() + "</blockquote>"
+    keyboard = [[{"text": "📋 Danh sách chờ", "callback_data": "show_queue"}, {"text": "🚀 Buff Follow", "callback_data": "ask_follow"}]]
+    return text, keyboard
