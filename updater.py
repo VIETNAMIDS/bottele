@@ -63,13 +63,21 @@ def install_archive(data, target_version):
         shutil.rmtree(stage, ignore_errors=True)
 
 
+def parse_version(value):
+    parts = []
+    for part in str(value or "").lstrip("v").split("."):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
 def check(repo, on_available=None):
     if not repo or "/" not in repo or len(repo) > 100:
         return False
     current = json.loads((ROOT / "version.json").read_text(encoding="utf-8"))["version"]
     info = json.loads(get_json("https://api.github.com/repos/" + repo + "/releases/latest", {"Accept": "application/vnd.github+json", "User-Agent": "bottelevip"}))
     target = str(info.get("tag_name", "")).lstrip("v")
-    if not target or target == current:
+    if not target or parse_version(target) <= parse_version(current):
         return False
     archive_url = info.get("zipball_url", "")
     if not archive_url.startswith("https://api.github.com/repos/"):

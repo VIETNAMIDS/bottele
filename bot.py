@@ -234,6 +234,20 @@ def handle(tg, api, update, config):
     if command in ("/install", "/cai"):
         send_installer(tg, chat_id, config)
         return
+    if command in ("/update", "/capnhat"):
+        repo = config.get("github_repo", "VIETNAMIDS/bottele")
+        msg = tg.send(chat_id, "🔄 <b>Đang kiểm tra bản cập nhật mới nhất...</b>")
+        try:
+            if check(repo, lambda version, url: remind_subscribers(tg, version, url)):
+                tg.edit(chat_id, msg["message_id"], "✅ <b>Đã tải &amp; cài bản mới nhất!</b> Đang khởi động lại bot...")
+                sys.stdout.flush()
+                os.execv(sys.executable, [sys.executable, str(ROOT / "bot.py")])
+            else:
+                ver = json.loads((ROOT / "version.json").read_text(encoding="utf-8")).get("version", "?")
+                tg.edit(chat_id, msg["message_id"], f"✅ Bot đang ở bản mới nhất (<code>v{html.escape(str(ver))}</code>).")
+        except Exception as exc:
+            tg.edit(chat_id, msg["message_id"], f"⚠️ Không kiểm tra được cập nhật: <code>{html.escape(str(exc)[:120])}</code>")
+        return
     if command in ("/start", "/help", "/menu", "/tiktok") and not arg:
         body, keyboard = menu()
         tg.send(chat_id, body, keyboard)
@@ -260,13 +274,14 @@ def main():
     api.ensure_bot_confirmed()
     offset = 0
     next_update = 0
-    interval = max(300, int(config.get("update_interval_seconds", 1800)))
-    print("bottelevip running")
+    interval = max(60, int(config.get("update_interval_seconds", 120)))
+    print("bottelevip running (auto-update mỗi", interval, "giây)", flush=True)
     while True:
         try:
             if config.get("github_repo") and time.monotonic() >= next_update:
                 next_update = time.monotonic() + interval
                 if check(config["github_repo"], lambda version, url: remind_subscribers(tg, version, url)):
+                    print("🔄 Đã tự cài bản cập nhật mới, đang khởi động lại...", flush=True)
                     os.execv(sys.executable, [sys.executable, str(ROOT / "bot.py")])
             updates = tg.call("getUpdates", {"offset": offset, "timeout": 35, "allowed_updates": ["message", "edited_message", "callback_query"]})
             for update in updates:

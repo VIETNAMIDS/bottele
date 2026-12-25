@@ -86,6 +86,7 @@ def menu():
     text += "<code>/tiktok @username</code> · tra hồ sơ\n"
     text += "<code>/video link</code> · thông tin video\n"
     text += "<code>/install</code> · tải bộ cài bot\n"
+    text += "<code>/update</code> · tự kiểm tra &amp; cài bản mới nhất\n"
     text += "<code>/updates on</code> · nhắc khi có bản mới"
     keyboard = [
         [{"text": "🚀 Buff Follow", "callback_data": "ask_follow"}, {"text": "📋 Hàng đợi", "callback_data": "show_queue"}],
