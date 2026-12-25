@@ -12,7 +12,10 @@ class TikTokAPI:
         self.bot_username = str(bot_username or "").lstrip("@").strip()
 
     def _headers(self, extra=None):
-        headers = {"Authorization": "Bearer " + self.token}
+        headers = {
+            "Authorization": "Bearer " + self.token,
+            "User-Agent": "bottelevip/0.2.1",
+        }
         if self.bot_username:
             headers["X-Bot-Username"] = self.bot_username
         if extra:
