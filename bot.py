@@ -9,7 +9,7 @@ from pathlib import Path
 from tg import Telegram
 from tiktok import TikTokAPI
 from views import admin_list_view, api_error, em, follow_job, jobs_view, menu, profile, queue_view, remind_subscribers, send_installer, update_subscriber, video, vip_list_view, vip_queue_view
-from features import add_admin, add_vip_item, api_status, is_admin, load_admins, load_vip_list, remove_admin, remove_vip_item
+from features import add_admin, add_vip_item, api_status, check_antispam, is_admin, is_hidden_message, load_admins, load_vip_list, remove_admin, remove_vip_item, strip_invisible
 from updater import check
 
 
@@ -225,7 +225,30 @@ def handle(tg, api, update, config):
         return
     chat_id = message["chat"]["id"]
     user_id = message.get("from", {}).get("id", 0)
-    text = message["text"].strip()
+    in_msg_id = message.get("message_id")
+    raw_text = message["text"]
+    adm = is_admin(user_id, OWNER_ID, config)
+    if config.get("antispam", True) and not adm:
+        hidden, reason = is_hidden_message(message, raw_text)
+        if hidden:
+            if chat_id < 0 and in_msg_id:
+                try:
+                    tg.call("deleteMessage", {"chat_id": chat_id, "message_id": in_msg_id})
+                except Exception:
+                    pass
+            tg.send(chat_id, f"🚫 Đã chặn {html.escape(reason)}. Không gửi tin nhắn ẩn/ký tự tàng hình!")
+            return
+        allowed, spam_mode = check_antispam(chat_id, user_id, raw_text, is_adm=False)
+        if not allowed:
+            if chat_id < 0 and in_msg_id:
+                try:
+                    tg.call("deleteMessage", {"chat_id": chat_id, "message_id": in_msg_id})
+                except Exception:
+                    pass
+            if spam_mode == "warn":
+                tg.send(chat_id, "⛔ <b>Phát hiện spam bot!</b> Tạm khóa thao tác với bot trong <b>60 giây</b>.")
+            return
+    text = strip_invisible(raw_text)
     pending = PENDING.pop((chat_id, user_id), "")
     if pending == "ask_profile":
         show_profile(tg, api, chat_id, text)
@@ -233,7 +256,6 @@ def handle(tg, api, update, config):
     if pending == "ask_video":
         show_video(tg, api, chat_id, text)
         return
-    in_msg_id = message.get("message_id")
     if pending == "ask_follow":
         start_follow_job(tg, api, chat_id, text, mode="free", reply_to=in_msg_id)
         return
@@ -281,7 +303,23 @@ def handle(tg, api, update, config):
         except Exception as exc:
             tg.edit(chat_id, msg["message_id"], f"⚠️ Không kiểm tra được cập nhật: <code>{html.escape(str(exc)[:120])}</code>")
         return
-    if command in ("/start", "/help", "/menu") or (command == "/tiktok" and not arg):
+    elif command == "/antispam":
+        if not is_admin(user_id, OWNER_ID, config):
+            tg.send(chat_id, "⛔ Chỉ Admin mới dùng được lệnh <code>/antispam</code>.", reply_to=in_msg_id)
+            return
+        val = arg.strip().lower()
+        if val in ("on", "bat", "1"):
+            config["antispam"] = True
+            (ROOT / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+            tg.send(chat_id, "🛡 Đã <b>BẬT</b> chế độ Anti-Spam &amp; Anti Tin Nhắn Ẩn.", reply_to=in_msg_id)
+        elif val in ("off", "tat", "0"):
+            config["antispam"] = False
+            (ROOT / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+            tg.send(chat_id, "⚠️ Đã <b>TẮT</b> chế độ Anti-Spam &amp; Anti Tin Nhắn Ẩn.", reply_to=in_msg_id)
+        else:
+            st = "BẬT 🟢" if config.get("antispam", True) else "TẮT 🔴"
+            tg.send(chat_id, f"🛡 Trạng thái Anti-Spam: <b>{st}</b>\nDùng <code>/antispam on</code> hoặc <code>/antispam off</code>.", reply_to=in_msg_id)
+    elif command in ("/start", "/help", "/menu") or (command == "/tiktok" and not arg):
         body, keyboard = menu()
         tg.send(chat_id, body, keyboard)
     elif command == "/restart":

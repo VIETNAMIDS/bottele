@@ -1,9 +1,60 @@
 import html
 import json
+import re
+import time
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent
+INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u034f\u180e\u00ad\u115f\u1160\u3164\uffa0]")
+_USER_HITS = {}
+_USER_LAST = {}
+_SPAM_UNTIL = {}
+
+
+def strip_invisible(text):
+    return INVISIBLE_RE.sub("", str(text or "")).strip()
+
+
+def is_hidden_message(message, raw_text):
+    raw = str(raw_text or "")
+    inv_count = len(INVISIBLE_RE.findall(raw))
+    visible = strip_invisible(raw)
+    if raw.strip() and not visible:
+        return True, "tin nhắn ẩn (ký tự vô hình)"
+    if inv_count >= 5:
+        return True, "chứa nhiều ký tự ẩn"
+    entities = message.get("entities") or []
+    if visible and entities:
+        spoiler_len = sum(int(e.get("length") or 0) for e in entities if e.get("type") == "spoiler")
+        if spoiler_len >= len(visible) and len(visible) >= 4:
+            return True, "tin nhắn ẩn toàn bộ (spoiler)"
+    return False, ""
+
+
+def check_antispam(chat_id, user_id, text, is_adm=False):
+    if is_adm or int(user_id or 0) <= 0:
+        return True, ""
+    key = (int(chat_id), int(user_id))
+    now = time.monotonic()
+    blocked_until = _SPAM_UNTIL.get(key, 0.0)
+    if now < blocked_until:
+        return False, "silent"
+    hits = [ts for ts in _USER_HITS.get(key, []) if now - ts <= 15.0]
+    hits.append(now)
+    _USER_HITS[key] = hits
+    last_text, last_ts, rep = _USER_LAST.get(key, ("", 0.0, 0))
+    norm = strip_invisible(text).lower()
+    if norm and norm == last_text and (now - last_ts) <= 12.0:
+        rep += 1
+    else:
+        rep = 1
+    _USER_LAST[key] = (norm, now, rep)
+    if len(hits) >= 6 or rep >= 3:
+        _SPAM_UNTIL[key] = now + 60.0
+        _USER_HITS[key] = []
+        return False, "warn"
+    return True, ""
 
 
 def _read_json_list(filename):
