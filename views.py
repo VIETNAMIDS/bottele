@@ -218,24 +218,11 @@ def queue_view(data):
     alive = bool(data.get("electron_alive", True))
     slots = data.get("slots") or []
     queue = data.get("queue") or []
-    vip_slot = data.get("vip_slot")
-    vip_queue = data.get("vip_queue") or []
 
-    text = f"📋 <b>DANH SÁCH CHỜ &amp; SLOT ĐANG BUFF ({busy}/{total})</b>\n"
+    text = f"📋 <b>DANH SÁCH TREO THƯỜNG ({busy}/{total} TAB CHUNG)</b>\n"
     text += f"• Máy chủ Electron: {'🟢 Online' if alive else '🔴 Offline'}\n\n"
-    if vip_slot or vip_queue:
-        text += "<b>👑 Tab VIP riêng:</b>\n<blockquote>"
-        if isinstance(vip_slot, dict):
-            vu = html.escape(str(vip_slot.get("username") or "—"))
-            vel = int(vip_slot.get("elapsed_seconds") or 0)
-            text += f"• 👑 Slot #VIP: <code>@{vu}</code> ({vel}s)\n"
-        for vq in vip_queue[:10]:
-            vu = html.escape(str(vq.get("username") or "—"))
-            vw = int(vq.get("waited_seconds") or 0)
-            text += f"• Chờ VIP #{vq.get('position', '?')}: <code>@{vu}</code> ({vw}s)\n"
-        text = text.rstrip() + "</blockquote>\n\n"
     if slots:
-        text += "<b>⚡ Đang chạy:</b>\n<blockquote>"
+        text += "<b>⚡ Đang chạy (Tab thường):</b>\n<blockquote>"
         for s in slots:
             u = html.escape(str(s.get("username") or "—"))
             st = html.escape(str(s.get("stage_text") or s.get("stage") or "Đang chạy"))
@@ -243,19 +230,22 @@ def queue_view(data):
             text += f"• Slot #{s.get('slot', '?')}: <code>@{u}</code> ({el}s) — {st}\n"
         text = text.rstrip() + "</blockquote>\n\n"
     else:
-        text += "<blockquote>🟢 Hiện cả 3 slot đều đang trống.</blockquote>\n\n"
+        text += "<blockquote>🟢 Hiện cả 3 tab thường đều đang trống.</blockquote>\n\n"
 
     if queue:
-        text += f"<b>⏳ Hàng đợi ({qlen}):</b>\n<blockquote>"
+        text += f"<b>⏳ Hàng đợi thường ({qlen}):</b>\n<blockquote>"
         for q in queue[:15]:
             u = html.escape(str(q.get("username") or "—"))
             w = int(q.get("waited_seconds") or 0)
             text += f"#{q.get('position', '?')} · <code>@{u}</code> (chờ {w}s)\n"
         text = text.rstrip() + "</blockquote>"
     else:
-        text += "<i>Không có đơn nào đang xếp hàng chờ.</i>"
+        text += "<i>Không có đơn thường nào đang xếp hàng chờ.</i>"
 
-    keyboard = [[{"text": "🔄 Làm mới", "callback_data": "show_queue"}, {"text": "🚀 Buff Follow", "callback_data": "ask_follow"}]]
+    keyboard = [
+        [{"text": "🔄 Làm mới", "callback_data": "show_queue"}, {"text": "👑 Xem treo VIP", "callback_data": "show_treovip"}],
+        [{"text": "🚀 Buff Thường", "callback_data": "ask_follow"}],
+    ]
     return text, keyboard
 
 
