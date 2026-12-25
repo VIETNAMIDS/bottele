@@ -32,26 +32,28 @@ def is_hidden_message(message, raw_text):
     return False, ""
 
 
-def check_antispam(chat_id, user_id, text, is_adm=False):
+def check_antispam(chat_id, user_id, text="", is_adm=False, is_cb=False):
     if is_adm or int(user_id or 0) <= 0:
         return True, ""
-    key = (int(chat_id), int(user_id))
+    key = int(user_id)
     now = time.monotonic()
     blocked_until = _SPAM_UNTIL.get(key, 0.0)
     if now < blocked_until:
         return False, "silent"
-    hits = [ts for ts in _USER_HITS.get(key, []) if now - ts <= 15.0]
+    hits = [ts for ts in _USER_HITS.get(key, []) if now - ts <= 12.0]
     hits.append(now)
     _USER_HITS[key] = hits
     last_text, last_ts, rep = _USER_LAST.get(key, ("", 0.0, 0))
     norm = strip_invisible(text).lower()
-    if norm and norm == last_text and (now - last_ts) <= 12.0:
+    if norm and norm == last_text and (now - last_ts) <= 10.0:
         rep += 1
     else:
         rep = 1
     _USER_LAST[key] = (norm, now, rep)
-    if len(hits) >= 6 or rep >= 3:
-        _SPAM_UNTIL[key] = now + 60.0
+    limit = 6 if is_cb else 4
+    rep_limit = 4 if is_cb else 3
+    if len(hits) >= limit or rep >= rep_limit:
+        _SPAM_UNTIL[key] = now + 120.0
         _USER_HITS[key] = []
         return False, "warn"
     return True, ""

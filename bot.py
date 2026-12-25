@@ -176,6 +176,12 @@ def handle(tg, api, update, config):
         chat_id = cb.get("message", {}).get("chat", {}).get("id")
         user_id = cb.get("from", {}).get("id")
         action = cb.get("data", "")
+        adm = is_admin(user_id, OWNER_ID, config)
+        if config.get("antispam", True) and not adm:
+            allowed, spam_mode = check_antispam(chat_id or user_id, user_id, "cb:" + action, is_adm=False, is_cb=True)
+            if not allowed:
+                tg.answer(cb["id"], "⛔ Bạn đang bấm quá nhanh! Tạm khóa 2 phút." if spam_mode == "warn" else "")
+                return
         tg.answer(cb["id"])
         if action in ("ask_profile", "ask_video", "ask_follow", "ask_follow_vip"):
             if action == "ask_follow_vip" and not is_admin(user_id, OWNER_ID, config):
@@ -246,7 +252,7 @@ def handle(tg, api, update, config):
                 except Exception:
                     pass
             if spam_mode == "warn":
-                tg.send(chat_id, "⛔ <b>Phát hiện spam bot!</b> Tạm khóa thao tác với bot trong <b>60 giây</b>.")
+                tg.send(chat_id, "⛔ <b>Phát hiện spam bot!</b> Tạm khóa thao tác với bot trong <b>2 phút</b>.")
             return
     text = strip_invisible(raw_text)
     pending = PENDING.pop((chat_id, user_id), "")
