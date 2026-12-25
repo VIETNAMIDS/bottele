@@ -52,6 +52,29 @@ def latest_archive():
     return tag, archive
 
 
+def verify_vip_token(api_token):
+    request = urllib.request.Request(
+        API_URL + "/me",
+        headers={"Authorization": "Bearer " + api_token, "Accept": "application/json", "User-Agent": "bottelevip-installer"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.loads(response.read())
+    except urllib.error.HTTPError as exc:
+        try:
+            body = json.loads(exc.read())
+            reason = body.get("message") or body.get("error") or f"HTTP {exc.code}"
+        except Exception:
+            reason = f"HTTP {exc.code}"
+        raise RuntimeError("Không xác minh được API token: " + str(reason)) from exc
+    except Exception as exc:
+        raise RuntimeError("Không kết nối được máy chủ kiểm tra token VIP.") from exc
+    token_info = data.get("token") if isinstance(data.get("token"), dict) else {}
+    if not token_info.get("is_vip"):
+        raise RuntimeError("Chỉ Token VIP mới được tải tài nguyên bot! Vào @bonzzvip_bot -> /freeapi -> Mua Token VIP rồi chạy lại.")
+    return token_info
+
+
 def verify_bot_token(token):
     url = "https://api.telegram.org/bot" + token + "/getMe"
     try:
@@ -132,13 +155,15 @@ def main():
         raise RuntimeError("Free API token đang trống; lấy token bằng /freeapi rồi chạy lại.")
     print("Free API đã được cài sẵn: " + API_URL, flush=True)
     print("Không cần cài thêm thư viện pip; bot dùng thư viện chuẩn Python.", flush=True)
+    print("Đang kiểm tra quyền Token VIP...", flush=True)
+    verify_vip_token(api_token)
     print("Đang xác minh token bot Telegram...", flush=True)
     bot_username = verify_bot_token(token)
     wait_confirmation(api_token, bot_username)
     tag, archive = latest_archive()
     target = Path.home() / "bottelevip"
     extract(archive, target)
-    config = {"telegram_token": token, "api_token": api_token, "api_url": API_URL, "github_repo": REPO, "update_interval_seconds": 1800}
+    config = {"telegram_token": token, "api_token": api_token, "api_url": API_URL, "github_repo": REPO, "update_interval_seconds": 120}
     (target / "config.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Đã cài phiên bản " + tag + ". Đang khởi động bot...", flush=True)
     subprocess.call([sys.executable, str(target / "bot.py")], cwd=str(target))

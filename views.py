@@ -82,14 +82,18 @@ def menu():
     text += "Dùng lệnh trong group, không cần tag bot.</blockquote>\n\n"
     text += "<code>/buff @username</code> · buff follow (chờ theo lượt)\n"
     text += "<code>/queue</code> · xem danh sách chờ &amp; 3 slot\n"
+    text += "<code>/treovip</code> · danh sách đang treo VIP\n"
+    text += "<code>/vip list</code> · danh sách nick VIP đã lưu\n"
     text += "<code>/jobs</code> · xem đơn đang chạy / thành công / lỗi\n"
     text += "<code>/tiktok @username</code> · tra hồ sơ\n"
     text += "<code>/video link</code> · thông tin video\n"
+    text += "<code>/admin add|rm|list</code> · quản lý admin bot\n"
     text += "<code>/install</code> · tải bộ cài bot\n"
     text += "<code>/update</code> · tự kiểm tra &amp; cài bản mới nhất\n"
     text += "<code>/updates on</code> · nhắc khi có bản mới"
     keyboard = [
         [{"text": "🚀 Buff Follow", "callback_data": "ask_follow"}, {"text": "📋 Hàng đợi", "callback_data": "show_queue"}],
+        [{"text": "👑 Treo VIP", "callback_data": "show_treovip"}, {"text": "⭐ VIP List", "callback_data": "show_viplist"}],
         [{"text": "🔎 Hồ sơ", "callback_data": "ask_profile"}, {"text": "🎬 Video", "callback_data": "ask_video"}],
         [{"text": "📥 Cài bot riêng", "callback_data": "install"}],
     ]
@@ -212,9 +216,22 @@ def queue_view(data):
     alive = bool(data.get("electron_alive", True))
     slots = data.get("slots") or []
     queue = data.get("queue") or []
+    vip_slot = data.get("vip_slot")
+    vip_queue = data.get("vip_queue") or []
 
     text = f"📋 <b>DANH SÁCH CHỜ &amp; SLOT ĐANG BUFF ({busy}/{total})</b>\n"
     text += f"• Máy chủ Electron: {'🟢 Online' if alive else '🔴 Offline'}\n\n"
+    if vip_slot or vip_queue:
+        text += "<b>👑 Tab VIP riêng:</b>\n<blockquote>"
+        if isinstance(vip_slot, dict):
+            vu = html.escape(str(vip_slot.get("username") or "—"))
+            vel = int(vip_slot.get("elapsed_seconds") or 0)
+            text += f"• 👑 Slot #VIP: <code>@{vu}</code> ({vel}s)\n"
+        for vq in vip_queue[:10]:
+            vu = html.escape(str(vq.get("username") or "—"))
+            vw = int(vq.get("waited_seconds") or 0)
+            text += f"• Chờ VIP #{vq.get('position', '?')}: <code>@{vu}</code> ({vw}s)\n"
+        text = text.rstrip() + "</blockquote>\n\n"
     if slots:
         text += "<b>⚡ Đang chạy:</b>\n<blockquote>"
         for s in slots:
@@ -256,3 +273,61 @@ def jobs_view(data):
         text = text.rstrip() + "</blockquote>"
     keyboard = [[{"text": "📋 Danh sách chờ", "callback_data": "show_queue"}, {"text": "🚀 Buff Follow", "callback_data": "ask_follow"}]]
     return text, keyboard
+
+
+def vip_queue_view(data, vip_items):
+    vip_slot = data.get("vip_slot")
+    vip_queue = data.get("vip_queue") or []
+    text = "👑 <b>DANH SÁCH TREO VIP</b>\n\n"
+    if isinstance(vip_slot, dict):
+        vu = html.escape(str(vip_slot.get("username") or "—"))
+        vel = int(vip_slot.get("elapsed_seconds") or 0)
+        vst = html.escape(str(vip_slot.get("stage_text") or "Đang chạy trên Tab VIP"))
+        text += f"<b>⚡ Đang chạy Tab VIP:</b>\n<blockquote>• <code>@{vu}</code> ({vel}s) — {vst}</blockquote>\n\n"
+    else:
+        text += "<blockquote>🟢 Tab VIP hiện đang trống.</blockquote>\n\n"
+
+    if vip_queue:
+        text += f"<b>⏳ Đang chờ VIP ({len(vip_queue)}):</b>\n<blockquote>"
+        for q in vip_queue[:15]:
+            vu = html.escape(str(q.get("username") or "—"))
+            vw = int(q.get("waited_seconds") or 0)
+            text += f"#{q.get('position', '?')} · <code>@{vu}</code> (chờ {vw}s)\n"
+        text = text.rstrip() + "</blockquote>\n\n"
+    else:
+        text += "<i>Không có đơn VIP nào đang chờ.</i>\n\n"
+
+    if vip_items:
+        text += f"<b>⭐ Danh sách VIP đã lưu ({len(vip_items)}):</b>\n<blockquote>"
+        text += ", ".join(f"<code>@{html.escape(u)}</code>" for u in vip_items[:20])
+        text += "</blockquote>"
+    keyboard = [[{"text": "🔄 Làm mới", "callback_data": "show_treovip"}, {"text": "⭐ VIP List", "callback_data": "show_viplist"}], [{"text": "🚀 Buff Follow", "callback_data": "ask_follow"}]]
+    return text, keyboard
+
+
+def vip_list_view(vip_items):
+    text = f"⭐ <b>DANH SÁCH VIP ({len(vip_items)})</b>\n\n"
+    if not vip_items:
+        text += "<blockquote>Chưa có nick nào trong VIP List.\nDùng <code>/vip add @username</code> để thêm.</blockquote>"
+        keyboard = [[{"text": "👑 Treo VIP", "callback_data": "show_treovip"}]]
+        return text, keyboard
+    text += "<blockquote>"
+    for idx, u in enumerate(vip_items[:30], 1):
+        text += f"{idx}. <code>@{html.escape(u)}</code>\n"
+    text = text.rstrip() + "</blockquote>\n\n<i>Bấm nút bên dưới để buff nhanh hoặc dùng</i> <code>/vip rm @username</code> <i>để xóa.</i>"
+    keyboard = [[{"text": f"🚀 Buff @{u}", "callback_data": f"buff_follow:{u}"}] for u in vip_items[:6]]
+    keyboard.append([{"text": "👑 Danh sách treo VIP", "callback_data": "show_treovip"}])
+    return text, keyboard
+
+
+def admin_list_view(admins, owner_id=0):
+    text = "🛡 <b>DANH SÁCH ADMIN BOT</b>\n\n<blockquote>"
+    if owner_id:
+        text += f"• 👑 Chủ token (Super Admin): <code>{int(owner_id)}</code>\n"
+    if admins:
+        for uid in admins:
+            text += f"• 🔧 Admin: <code>{int(uid)}</code>\n"
+    elif not owner_id:
+        text += "• Chưa có admin nào."
+    text = text.rstrip() + "</blockquote>\n\n<i>Dùng:</i> <code>/admin add user_id</code> · <code>/admin rm user_id</code>"
+    return text

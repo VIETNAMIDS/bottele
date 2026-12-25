@@ -8,13 +8,15 @@ import time
 from pathlib import Path
 from tg import Telegram
 from tiktok import TikTokAPI
-from views import api_error, em, follow_job, jobs_view, menu, profile, queue_view, remind_subscribers, send_installer, update_subscriber, video
-from features import api_status
+from views import admin_list_view, api_error, em, follow_job, jobs_view, menu, profile, queue_view, remind_subscribers, send_installer, update_subscriber, video, vip_list_view, vip_queue_view
+from features import add_admin, add_vip_item, api_status, is_admin, load_admins, load_vip_list, remove_admin, remove_vip_item
 from updater import check
 
 
 ROOT = Path(__file__).resolve().parent
 PENDING = {}
+OWNER_ID = 0
+INITIAL_IS_VIP = None
 
 
 def load_config():
@@ -181,6 +183,15 @@ def handle(tg, api, update, config):
             start_follow_job(tg, api, chat_id, action.split(":", 1)[1])
         elif action == "show_queue":
             show_queue(tg, api, chat_id)
+        elif action == "show_treovip":
+            try:
+                text, keyboard = vip_queue_view(api.queue(), load_vip_list())
+                tg.send(chat_id, text, keyboard)
+            except Exception as exc:
+                tg.send(chat_id, api_error(exc, "danh sách treo VIP"))
+        elif action == "show_viplist":
+            text, keyboard = vip_list_view(load_vip_list())
+            tg.send(chat_id, text, keyboard)
         elif action.startswith("refresh_job:"):
             jid = action.split(":", 1)[1]
             try:
@@ -251,6 +262,66 @@ def handle(tg, api, update, config):
     if command in ("/start", "/help", "/menu") or (command == "/tiktok" and not arg):
         body, keyboard = menu()
         tg.send(chat_id, body, keyboard)
+    elif command == "/restart":
+        if not is_admin(user_id, OWNER_ID, config):
+            tg.send(chat_id, "⛔ Chỉ Admin mới dùng được lệnh <code>/restart</code>.")
+            return
+        tg.send(chat_id, "🔄 <b>Đang khởi động lại bot...</b>")
+        sys.stdout.flush()
+        os.execv(sys.executable, [sys.executable, str(ROOT / "bot.py")])
+    elif command == "/admin":
+        if not is_admin(user_id, OWNER_ID, config):
+            tg.send(chat_id, "⛔ Chỉ Admin mới dùng được lệnh <code>/admin</code>.")
+            return
+        sub, _, rest = arg.strip().partition(" ")
+        sub = sub.lower()
+        target_id = rest.strip()
+        if not target_id and isinstance(message.get("reply_to_message"), dict):
+            target_id = str(message["reply_to_message"].get("from", {}).get("id") or "")
+        if sub == "add" and target_id.lstrip("-").isdigit():
+            added = add_admin(int(target_id))
+            tg.send(chat_id, f"✅ Đã thêm admin <code>{target_id}</code>." if added else f"ℹ️ <code>{target_id}</code> đã là admin.")
+        elif sub in ("rm", "del", "remove") and target_id.lstrip("-").isdigit():
+            removed = remove_admin(int(target_id))
+            tg.send(chat_id, f"✅ Đã xóa admin <code>{target_id}</code>." if removed else f"⚠️ Không tìm thấy <code>{target_id}</code> trong danh sách admin.")
+        else:
+            tg.send(chat_id, admin_list_view(load_admins(config), OWNER_ID))
+    elif command in ("/vip", "/tavip", "/viplist"):
+        if command == "/viplist":
+            sub, rest = "list", ""
+        else:
+            sub, _, rest = arg.strip().partition(" ")
+            sub = sub.lower() or "list"
+        if sub in ("add", "them"):
+            if not is_admin(user_id, OWNER_ID, config):
+                tg.send(chat_id, "⛔ Chỉ Admin mới được thêm VIP List.")
+                return
+            u = username_from(rest)
+            if not u:
+                tg.send(chat_id, "Nhập đúng <code>/vip add @username</code>.")
+                return
+            added = add_vip_item(u)
+            tg.send(chat_id, f"⭐ Đã thêm <code>@{html.escape(u)}</code> vào VIP List." if added else f"ℹ️ <code>@{html.escape(u)}</code> đã có trong VIP List.")
+        elif sub in ("rm", "del", "remove", "xoa"):
+            if not is_admin(user_id, OWNER_ID, config):
+                tg.send(chat_id, "⛔ Chỉ Admin mới được xóa VIP List.")
+                return
+            u = username_from(rest)
+            if not u:
+                tg.send(chat_id, "Nhập đúng <code>/vip rm @username</code>.")
+                return
+            removed = remove_vip_item(u)
+            tg.send(chat_id, f"✅ Đã xóa <code>@{html.escape(u)}</code> khỏi VIP List." if removed else f"⚠️ Không tìm thấy <code>@{html.escape(u)}</code> trong VIP List.")
+        else:
+            text, keyboard = vip_list_view(load_vip_list())
+            tg.send(chat_id, text, keyboard)
+    elif command in ("/treovip", "/danhsachtreovip", "/vipqueue"):
+        loading = tg.send(chat_id, "👑 <b>ĐANG TẢI DANH SÁCH TREO VIP...</b>")
+        try:
+            text, keyboard = vip_queue_view(api.queue(), load_vip_list())
+            tg.edit(chat_id, loading["message_id"], text, keyboard)
+        except Exception as exc:
+            tg.edit(chat_id, loading["message_id"], api_error(exc, "danh sách treo VIP"))
     elif command == "/tiktok" and is_video_link(arg):
         show_video(tg, api, chat_id, arg)
     elif command in ("/profile", "/tiktokinfo", "/tiktok"):
@@ -275,16 +346,42 @@ def main():
     me = tg.call("getMe", {}) or {}
     bot_username = str(me.get("username") or "").lstrip("@")
     api = TikTokAPI(config["api_url"], config["api_token"], bot_username=bot_username)
+    global OWNER_ID, INITIAL_IS_VIP
+    try:
+        me_acc = api.account()
+        tok_info = me_acc.get("token") if isinstance(me_acc.get("token"), dict) else {}
+        OWNER_ID = int(tok_info.get("tg_user_id") or 0)
+        INITIAL_IS_VIP = bool(tok_info.get("is_vip"))
+    except Exception:
+        pass
     threading.Thread(target=lambda: api.ensure_bot_confirmed(), daemon=True).start()
     offset = 0
     next_update = 0
+    vip_notice_sent = False
     interval = max(60, int(config.get("update_interval_seconds", 120)))
     print("bottelevip running (auto-update mỗi", interval, "giây)", flush=True)
     while True:
         try:
-            if config.get("github_repo") and time.monotonic() >= next_update:
+            if time.monotonic() >= next_update:
                 next_update = time.monotonic() + interval
-                if check(config["github_repo"], lambda version, url: remind_subscribers(tg, version, url)):
+                try:
+                    acc_now = api.account()
+                    tok_now = acc_now.get("token") if isinstance(acc_now.get("token"), dict) else {}
+                    if OWNER_ID == 0 and tok_now.get("tg_user_id"):
+                        OWNER_ID = int(tok_now.get("tg_user_id"))
+                    cur_vip = bool(tok_now.get("is_vip"))
+                    if INITIAL_IS_VIP is False and cur_vip and not vip_notice_sent:
+                        vip_notice_sent = True
+                        notice = "👑 <b>TOKEN ĐÃ NÂNG CẤP LÊN VIP!</b>\n\nVui lòng <b>tắt bot và chạy lại</b> (hoặc Admin gõ <code>/restart</code>) để áp dụng cấu hình VIP mới."
+                        print("👑 Token đã nâng cấp VIP! Hãy tắt bot và chạy lại.", flush=True)
+                        for admin_id in set(load_admins(config) + ([OWNER_ID] if OWNER_ID else [])):
+                            try:
+                                tg.send(admin_id, notice)
+                            except Exception:
+                                pass
+                except Exception:
+                    pass
+                if config.get("github_repo") and check(config["github_repo"], lambda version, url: remind_subscribers(tg, version, url)):
                     print("🔄 Đã tự cài bản cập nhật mới, đang khởi động lại...", flush=True)
                     os.execv(sys.executable, [sys.executable, str(ROOT / "bot.py")])
             updates = tg.call("getUpdates", {"offset": offset, "timeout": 35, "allowed_updates": ["message", "edited_message", "callback_query"]})

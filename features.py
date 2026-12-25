@@ -1,8 +1,93 @@
+import html
 import json
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent
+
+
+def _read_json_list(filename):
+    path = ROOT / filename
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _write_json_list(filename, items):
+    (ROOT / filename).write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def load_admins(config=None):
+    ids = set()
+    for v in (config or {}).get("admin_ids", []):
+        if str(v).lstrip("-").isdigit():
+            ids.add(int(v))
+    for v in _read_json_list("admins.json"):
+        if str(v).lstrip("-").isdigit():
+            ids.add(int(v))
+    return sorted(ids)
+
+
+def is_admin(user_id, owner_id=0, config=None):
+    uid = int(user_id or 0)
+    if uid <= 0:
+        return False
+    if owner_id and uid == int(owner_id):
+        return True
+    return uid in load_admins(config)
+
+
+def add_admin(user_id):
+    uid = int(user_id)
+    items = [int(v) for v in _read_json_list("admins.json") if str(v).lstrip("-").isdigit()]
+    if uid not in items:
+        items.append(uid)
+        _write_json_list("admins.json", sorted(set(items)))
+        return True
+    return False
+
+
+def remove_admin(user_id):
+    uid = int(user_id)
+    items = [int(v) for v in _read_json_list("admins.json") if str(v).lstrip("-").isdigit()]
+    if uid in items:
+        items = [v for v in items if v != uid]
+        _write_json_list("admins.json", items)
+        return True
+    return False
+
+
+def load_vip_list():
+    out = []
+    seen = set()
+    for v in _read_json_list("vip_list.json"):
+        u = str(v).strip().lstrip("@").lower()
+        if u and u not in seen:
+            seen.add(u)
+            out.append(u)
+    return out
+
+
+def add_vip_item(username):
+    u = str(username).strip().lstrip("@").lower()
+    items = load_vip_list()
+    if u and u not in items:
+        items.append(u)
+        _write_json_list("vip_list.json", items)
+        return True
+    return False
+
+
+def remove_vip_item(username):
+    u = str(username).strip().lstrip("@").lower()
+    items = load_vip_list()
+    if u in items:
+        items = [v for v in items if v != u]
+        _write_json_list("vip_list.json", items)
+        return True
+    return False
 
 
 def update_subscriber(chat_id, enabled):
