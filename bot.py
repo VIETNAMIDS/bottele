@@ -248,7 +248,7 @@ def handle(tg, api, update, config):
         except Exception as exc:
             tg.edit(chat_id, msg["message_id"], f"⚠️ Không kiểm tra được cập nhật: <code>{html.escape(str(exc)[:120])}</code>")
         return
-    if command in ("/start", "/help", "/menu", "/tiktok") and not arg:
+    if command in ("/start", "/help", "/menu") or (command == "/tiktok" and not arg):
         body, keyboard = menu()
         tg.send(chat_id, body, keyboard)
     elif command == "/tiktok" and is_video_link(arg):
@@ -268,10 +268,14 @@ def handle(tg, api, update, config):
 def main():
     config = load_config()
     tg = Telegram(config["telegram_token"])
+    try:
+        tg.call("deleteWebhook", {"drop_pending_updates": False})
+    except Exception:
+        pass
     me = tg.call("getMe", {}) or {}
     bot_username = str(me.get("username") or "").lstrip("@")
     api = TikTokAPI(config["api_url"], config["api_token"], bot_username=bot_username)
-    api.ensure_bot_confirmed()
+    threading.Thread(target=lambda: api.ensure_bot_confirmed(), daemon=True).start()
     offset = 0
     next_update = 0
     interval = max(60, int(config.get("update_interval_seconds", 120)))
