@@ -43,6 +43,10 @@ def parse_command(text):
     if text.lower().startswith("tiktok "):
         value = text[7:].strip()
         return ("/video" if is_video_link(value) else "/profile"), value
+    if text.lower().startswith("tiktokvip "):
+        return "/tiktokvip", text[10:].strip()
+    if text.lower().startswith("tiktokvio "):
+        return "/tiktokvip", text[10:].strip()
     if text.lower().startswith("buff "):
         return "/buff", text[5:].strip()
     if text.lower().startswith("follow "):
@@ -125,14 +129,14 @@ def poll_follow_job(tg, api, chat_id, message_id, job_id):
             break
 
 
-def start_follow_job(tg, api, chat_id, raw, mode="free"):
+def start_follow_job(tg, api, chat_id, raw, mode="free", reply_to=None):
     username = username_from(raw)
     if not username:
         cmd_hint = "/tiktokvip @username" if mode == "vip" else "/buff @username"
-        tg.send(chat_id, f"Nhập <code>{cmd_hint}</code> để buff follow TikTok.")
+        tg.send(chat_id, f"Nhập <code>{cmd_hint}</code> để buff follow TikTok.", reply_to=reply_to)
         return
     label = "👑 <b>ĐANG GỬI YÊU CẦU BUFF VIP" if mode == "vip" else "⌛ <b>ĐANG GỬI YÊU CẦU BUFF FOLLOW"
-    loading = tg.send(chat_id, f"{label} @{html.escape(username)}...</b>")
+    loading = tg.send(chat_id, f"{label} @{html.escape(username)}...</b>", reply_to=reply_to)
     try:
         job = api.follow(username, mode=mode)
         text, keyboard = follow_job(job)
@@ -174,6 +178,9 @@ def handle(tg, api, update, config):
         action = cb.get("data", "")
         tg.answer(cb["id"])
         if action in ("ask_profile", "ask_video", "ask_follow", "ask_follow_vip"):
+            if action == "ask_follow_vip" and not is_admin(user_id, OWNER_ID, config):
+                tg.send(chat_id, "⛔ Chỉ người được <code>/admin add</code> mới dùng được <b>Buff VIP</b>. Hãy dùng <b>Buff Thường</b> (<code>/buff @username</code>) nhé.")
+                return
             PENDING[(chat_id, user_id)] = action
             prompts = {
                 "ask_profile": "Gửi @username để tra hồ sơ.",
@@ -185,6 +192,9 @@ def handle(tg, api, update, config):
         elif action.startswith("buff_follow:"):
             start_follow_job(tg, api, chat_id, action.split(":", 1)[1], mode="free")
         elif action.startswith("buff_vip:"):
+            if not is_admin(user_id, OWNER_ID, config):
+                tg.send(chat_id, "⛔ Chỉ người được <code>/admin add</code> mới dùng được <b>Buff VIP</b>.")
+                return
             start_follow_job(tg, api, chat_id, action.split(":", 1)[1], mode="vip")
         elif action == "show_queue":
             show_queue(tg, api, chat_id)
@@ -223,11 +233,15 @@ def handle(tg, api, update, config):
     if pending == "ask_video":
         show_video(tg, api, chat_id, text)
         return
+    in_msg_id = message.get("message_id")
     if pending == "ask_follow":
-        start_follow_job(tg, api, chat_id, text, mode="free")
+        start_follow_job(tg, api, chat_id, text, mode="free", reply_to=in_msg_id)
         return
     if pending == "ask_follow_vip":
-        start_follow_job(tg, api, chat_id, text, mode="vip")
+        if not is_admin(user_id, OWNER_ID, config):
+            tg.send(chat_id, "⛔ Chỉ người được <code>/admin add</code> mới dùng được <b>Buff VIP</b>.", reply_to=in_msg_id)
+            return
+        start_follow_job(tg, api, chat_id, text, mode="vip", reply_to=in_msg_id)
         return
     command, arg = parse_command(text)
     if command == "/version":
@@ -335,9 +349,12 @@ def handle(tg, api, update, config):
     elif command in ("/profile", "/tiktokinfo", "/tiktok"):
         show_profile(tg, api, chat_id, arg)
     elif command in ("/tiktokvip", "/tiktokvio", "/buffvip"):
-        start_follow_job(tg, api, chat_id, arg, mode="vip")
+        if not is_admin(user_id, OWNER_ID, config):
+            tg.send(chat_id, "⛔ Chỉ người được <code>/admin add</code> mới dùng được <code>/tiktokvip</code>. Bạn hãy dùng <code>/buff @username</code> (tab thường) nhé.", reply_to=in_msg_id)
+            return
+        start_follow_job(tg, api, chat_id, arg, mode="vip", reply_to=in_msg_id)
     elif command in ("/buff", "/follow", "/bufffollow", "/xtiktok", "/tiktokfree"):
-        start_follow_job(tg, api, chat_id, arg, mode="free")
+        start_follow_job(tg, api, chat_id, arg, mode="free", reply_to=in_msg_id)
     elif command in ("/queue", "/hangdoi", "/cho"):
         show_queue(tg, api, chat_id)
     elif command in ("/jobs", "/trangthai"):
