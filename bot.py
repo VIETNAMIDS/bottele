@@ -125,14 +125,16 @@ def poll_follow_job(tg, api, chat_id, message_id, job_id):
             break
 
 
-def start_follow_job(tg, api, chat_id, raw):
+def start_follow_job(tg, api, chat_id, raw, mode="free"):
     username = username_from(raw)
     if not username:
-        tg.send(chat_id, "Nhập <code>/buff @username</code> để buff follow TikTok.")
+        cmd_hint = "/tiktokvip @username" if mode == "vip" else "/buff @username"
+        tg.send(chat_id, f"Nhập <code>{cmd_hint}</code> để buff follow TikTok.")
         return
-    loading = tg.send(chat_id, em("⌛") + f" <b>ĐANG GỬI YÊU CẦU BUFF FOLLOW @{html.escape(username)}...</b>")
+    label = "👑 <b>ĐANG GỬI YÊU CẦU BUFF VIP" if mode == "vip" else "⌛ <b>ĐANG GỬI YÊU CẦU BUFF FOLLOW"
+    loading = tg.send(chat_id, f"{label} @{html.escape(username)}...</b>")
     try:
-        job = api.follow(username)
+        job = api.follow(username, mode=mode)
         text, keyboard = follow_job(job)
         tg.edit(chat_id, loading["message_id"], text, keyboard)
         job_id = str(job.get("job_id") or "")
@@ -171,16 +173,19 @@ def handle(tg, api, update, config):
         user_id = cb.get("from", {}).get("id")
         action = cb.get("data", "")
         tg.answer(cb["id"])
-        if action in ("ask_profile", "ask_video", "ask_follow"):
+        if action in ("ask_profile", "ask_video", "ask_follow", "ask_follow_vip"):
             PENDING[(chat_id, user_id)] = action
             prompts = {
                 "ask_profile": "Gửi @username để tra hồ sơ.",
                 "ask_video": "Gửi link video TikTok để tra.",
-                "ask_follow": "Gửi @username TikTok cần buff follow.",
+                "ask_follow": "Gửi @username TikTok cần buff tab thường (chờ theo lượt).",
+                "ask_follow_vip": "Gửi @username TikTok cần buff trên Tab VIP riêng.",
             }
             tg.send(chat_id, prompts[action])
         elif action.startswith("buff_follow:"):
-            start_follow_job(tg, api, chat_id, action.split(":", 1)[1])
+            start_follow_job(tg, api, chat_id, action.split(":", 1)[1], mode="free")
+        elif action.startswith("buff_vip:"):
+            start_follow_job(tg, api, chat_id, action.split(":", 1)[1], mode="vip")
         elif action == "show_queue":
             show_queue(tg, api, chat_id)
         elif action == "show_treovip":
@@ -219,7 +224,10 @@ def handle(tg, api, update, config):
         show_video(tg, api, chat_id, text)
         return
     if pending == "ask_follow":
-        start_follow_job(tg, api, chat_id, text)
+        start_follow_job(tg, api, chat_id, text, mode="free")
+        return
+    if pending == "ask_follow_vip":
+        start_follow_job(tg, api, chat_id, text, mode="vip")
         return
     command, arg = parse_command(text)
     if command == "/version":
@@ -326,8 +334,10 @@ def handle(tg, api, update, config):
         show_video(tg, api, chat_id, arg)
     elif command in ("/profile", "/tiktokinfo", "/tiktok"):
         show_profile(tg, api, chat_id, arg)
-    elif command in ("/buff", "/follow", "/bufffollow", "/xtiktok"):
-        start_follow_job(tg, api, chat_id, arg)
+    elif command in ("/tiktokvip", "/tiktokvio", "/buffvip"):
+        start_follow_job(tg, api, chat_id, arg, mode="vip")
+    elif command in ("/buff", "/follow", "/bufffollow", "/xtiktok", "/tiktokfree"):
+        start_follow_job(tg, api, chat_id, arg, mode="free")
     elif command in ("/queue", "/hangdoi", "/cho"):
         show_queue(tg, api, chat_id)
     elif command in ("/jobs", "/trangthai"):

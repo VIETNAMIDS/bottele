@@ -80,7 +80,8 @@ def menu():
     text = em("🎵") + " <b>BOT TIKTOK</b> " + em("🔎") + "\n\n"
     text += "<blockquote>Tra cứu hồ sơ, thông tin video &amp; Buff Follow TikTok tự động theo hàng đợi 3 slot.\n"
     text += "Dùng lệnh trong group, không cần tag bot.</blockquote>\n\n"
-    text += "<code>/buff @username</code> · buff follow (chờ theo lượt)\n"
+    text += "<code>/tiktokvip @username</code> · buff Tab VIP riêng\n"
+    text += "<code>/buff @username</code> · buff tab thường (chờ theo lượt)\n"
     text += "<code>/queue</code> · xem danh sách chờ &amp; 3 slot\n"
     text += "<code>/treovip</code> · danh sách đang treo VIP\n"
     text += "<code>/vip list</code> · danh sách nick VIP đã lưu\n"
@@ -92,10 +93,10 @@ def menu():
     text += "<code>/update</code> · tự kiểm tra &amp; cài bản mới nhất\n"
     text += "<code>/updates on</code> · nhắc khi có bản mới"
     keyboard = [
-        [{"text": "🚀 Buff Follow", "callback_data": "ask_follow"}, {"text": "📋 Hàng đợi", "callback_data": "show_queue"}],
-        [{"text": "👑 Treo VIP", "callback_data": "show_treovip"}, {"text": "⭐ VIP List", "callback_data": "show_viplist"}],
-        [{"text": "🔎 Hồ sơ", "callback_data": "ask_profile"}, {"text": "🎬 Video", "callback_data": "ask_video"}],
-        [{"text": "📥 Cài bot riêng", "callback_data": "install"}],
+        [{"text": "🚀 Buff Thường", "callback_data": "ask_follow"}, {"text": "👑 Buff VIP", "callback_data": "ask_follow_vip"}],
+        [{"text": "📋 Hàng đợi", "callback_data": "show_queue"}, {"text": "👑 Treo VIP", "callback_data": "show_treovip"}],
+        [{"text": "⭐ VIP List", "callback_data": "show_viplist"}, {"text": "🔎 Hồ sơ", "callback_data": "ask_profile"}],
+        [{"text": "🎬 Video", "callback_data": "ask_video"}, {"text": "📥 Cài bot riêng", "callback_data": "install"}],
     ]
     return text, keyboard
 
@@ -117,7 +118,8 @@ def profile(data):
     text += f"🆔 ID: <code>{html.escape(str(data.get('user_id') or '—'))}</code>\n"
     text += f"📝 Bio: <i>{bio[:400]}</i></blockquote>"
     keyboard = [[
-        {"text": "🚀 Buff Follow", "callback_data": "buff_follow:" + handle},
+        {"text": "🚀 Buff Thường", "callback_data": "buff_follow:" + handle},
+        {"text": "👑 Buff VIP", "callback_data": "buff_vip:" + handle},
         {"text": "Mở TikTok", "url": "https://www.tiktok.com/@" + handle},
     ]]
     return text, keyboard, str(data.get("avatarUrl") or "")

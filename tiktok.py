@@ -81,8 +81,28 @@ class TikTokAPI:
     def video(self, url):
         return self.request("video", ("url", url))
 
-    def follow(self, username):
-        return self.request("follow", ("username", username))
+    def follow(self, username, mode="auto"):
+        legacy = self.endpoint.rstrip("/").endswith(".php")
+        url = self.endpoint if legacy else self.endpoint.rstrip("/") + "/tiktok/follow"
+        payload = {"action": "follow", "username": username, "mode": mode} if legacy else {"username": username, "mode": mode}
+        encoded = json.dumps(payload).encode() if legacy else urllib.parse.urlencode(payload).encode()
+        content_type = "application/json" if legacy else "application/x-www-form-urlencoded"
+        req = urllib.request.Request(url, encoded, self._headers({"Content-Type": content_type}))
+        try:
+            with urllib.request.urlopen(req, timeout=65) as res:
+                data = json.loads(res.read())
+        except urllib.error.HTTPError as exc:
+            try:
+                body = json.loads(exc.read())
+                reason = body.get("message") or body.get("error") or "service_unavailable"
+            except Exception:
+                reason = "service_unavailable"
+            raise RuntimeError("HTTP " + str(exc.code) + " " + str(reason)) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise RuntimeError("service_unavailable") from exc
+        if data.get("ok") is False or data.get("success") is False or data.get("error"):
+            raise RuntimeError(str(data.get("message") or data.get("error") or "service_unavailable"))
+        return data
 
     def job(self, job_id="", username=""):
         return self.get("/tiktok/job", {"job_id": job_id, "username": username})
