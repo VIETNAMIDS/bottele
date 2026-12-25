@@ -173,6 +173,10 @@ def follow_job(data):
         f"• 🎯 <b>Tài khoản:</b> <code>@{username}</code>",
         f"• 🔄 <b>Trạng thái:</b> {stage_text}",
     ]
+    if data.get("followers"):
+        lines.append(f"• 📊 <b>Followers hiện tại:</b> <b>{html.escape(str(data.get('followers')))}</b>")
+    if data.get("amount"):
+        lines.append(f"• 🚀 <b>Đã buff được:</b> <b>{html.escape(str(data.get('amount')))}</b>")
     if data.get("before") is not None or data.get("after") is not None:
         before = number(data.get("before"))
         after = number(data.get("after"))
