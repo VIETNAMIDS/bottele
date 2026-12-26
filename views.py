@@ -213,7 +213,7 @@ def follow_job(data):
 
 def queue_view(data):
     busy = int(data.get("slots_busy") or 0)
-    total = int(data.get("slots_total") or 3)
+    total = int(data.get("slots_total") or 5)
     qlen = int(data.get("queue_length") or 0)
     alive = bool(data.get("electron_alive", True))
     slots = data.get("slots") or []
@@ -230,7 +230,7 @@ def queue_view(data):
             text += f"• Slot #{s.get('slot', '?')}: <code>@{u}</code> ({el}s) — {st}\n"
         text = text.rstrip() + "</blockquote>\n\n"
     else:
-        text += "<blockquote>🟢 Hiện cả 3 tab thường đều đang trống.</blockquote>\n\n"
+        text += "<blockquote>🟢 Hiện cả 5 tab thường đều đang trống.</blockquote>\n\n"
 
     if queue:
         text += f"<b>⏳ Hàng đợi thường ({qlen}):</b>\n<blockquote>"
