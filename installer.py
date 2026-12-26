@@ -70,8 +70,10 @@ def verify_vip_token(api_token):
     except Exception as exc:
         raise RuntimeError("Không kết nối được máy chủ kiểm tra token VIP.") from exc
     token_info = data.get("token") if isinstance(data.get("token"), dict) else {}
-    if not token_info.get("is_vip"):
-        raise RuntimeError("Chỉ Token VIP mới được tải tài nguyên bot! Vào @bonzzvip_bot -> /freeapi -> Mua Token VIP rồi chạy lại.")
+    if token_info.get("is_vip"):
+        print("👑 Xác nhận Token VIP — mở khóa đầy đủ tài nguyên VIP & Tab VIP riêng.", flush=True)
+    else:
+        print("🆓 Xác nhận Token Thường — chỉ tải gói tài nguyên thường (không gồm Tab VIP).", flush=True)
     return token_info
 
 
@@ -155,7 +157,7 @@ def main():
         raise RuntimeError("Free API token đang trống; lấy token bằng /freeapi rồi chạy lại.")
     print("Free API đã được cài sẵn: " + API_URL, flush=True)
     print("Không cần cài thêm thư viện pip; bot dùng thư viện chuẩn Python.", flush=True)
-    print("Đang kiểm tra quyền Token VIP...", flush=True)
+    print("Đang kiểm tra loại Token (Thường / VIP)...", flush=True)
     verify_vip_token(api_token)
     print("Đang xác minh token bot Telegram...", flush=True)
     bot_username = verify_bot_token(token)

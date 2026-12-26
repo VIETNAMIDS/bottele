@@ -184,6 +184,9 @@ def handle(tg, api, update, config):
                 return
         tg.answer(cb["id"])
         if action in ("ask_profile", "ask_video", "ask_follow", "ask_follow_vip"):
+            if action == "ask_follow_vip" and not INITIAL_IS_VIP:
+                tg.send(chat_id, "🔒 Bot đang dùng <b>Token Thường</b> — chỉ tải &amp; chạy tài nguyên thường. Mua <b>Token VIP</b> tại <code>@bonzzvip_bot</code> (<code>/freeapi</code>) để mở khóa Tab VIP!")
+                return
             if action == "ask_follow_vip" and not is_admin(user_id, OWNER_ID, config):
                 tg.send(chat_id, "⛔ Chỉ người được <code>/admin add</code> mới dùng được <b>Buff VIP</b>. Hãy dùng <b>Buff Thường</b> (<code>/buff @username</code>) nhé.")
                 return
@@ -198,6 +201,9 @@ def handle(tg, api, update, config):
         elif action.startswith("buff_follow:"):
             start_follow_job(tg, api, chat_id, action.split(":", 1)[1], mode="free")
         elif action.startswith("buff_vip:"):
+            if not INITIAL_IS_VIP:
+                tg.send(chat_id, "🔒 Bot đang dùng <b>Token Thường</b>, không mở khóa được Tab VIP.")
+                return
             if not is_admin(user_id, OWNER_ID, config):
                 tg.send(chat_id, "⛔ Chỉ người được <code>/admin add</code> mới dùng được <b>Buff VIP</b>.")
                 return
@@ -205,6 +211,9 @@ def handle(tg, api, update, config):
         elif action == "show_queue":
             show_queue(tg, api, chat_id)
         elif action == "show_treovip":
+            if not INITIAL_IS_VIP:
+                tg.send(chat_id, "🔒 Tính năng <b>Treo VIP</b> chỉ mở khóa cho <b>Token VIP</b>.")
+                return
             try:
                 text, keyboard = vip_queue_view(api.queue(), load_vip_list())
                 tg.send(chat_id, text, keyboard)
@@ -221,7 +230,7 @@ def handle(tg, api, update, config):
             except Exception as exc:
                 tg.send(chat_id, api_error(exc, "trạng thái đơn"))
         elif action == "menu":
-            text, keyboard = menu()
+            text, keyboard = menu(bool(INITIAL_IS_VIP))
             tg.send(chat_id, text, keyboard)
         elif action == "install":
             send_installer(tg, chat_id, config)
@@ -326,7 +335,7 @@ def handle(tg, api, update, config):
             st = "BẬT 🟢" if config.get("antispam", True) else "TẮT 🔴"
             tg.send(chat_id, f"🛡 Trạng thái Anti-Spam: <b>{st}</b>\nDùng <code>/antispam on</code> hoặc <code>/antispam off</code>.", reply_to=in_msg_id)
     elif command in ("/start", "/help", "/menu") or (command == "/tiktok" and not arg):
-        body, keyboard = menu()
+        body, keyboard = menu(bool(INITIAL_IS_VIP))
         tg.send(chat_id, body, keyboard)
     elif command == "/restart":
         if not is_admin(user_id, OWNER_ID, config):
@@ -382,6 +391,9 @@ def handle(tg, api, update, config):
             text, keyboard = vip_list_view(load_vip_list())
             tg.send(chat_id, text, keyboard)
     elif command in ("/treovip", "/danhsachtreovip", "/vipqueue"):
+        if not INITIAL_IS_VIP:
+            tg.send(chat_id, "🔒 Tính năng <b>Treo VIP</b> chỉ dành cho <b>Token VIP</b>.", reply_to=in_msg_id)
+            return
         loading = tg.send(chat_id, "👑 <b>ĐANG TẢI DANH SÁCH TREO VIP...</b>")
         try:
             text, keyboard = vip_queue_view(api.queue(), load_vip_list())
@@ -393,6 +405,9 @@ def handle(tg, api, update, config):
     elif command in ("/profile", "/tiktokinfo", "/tiktok"):
         show_profile(tg, api, chat_id, arg)
     elif command in ("/tiktokvip", "/tiktokvio", "/buffvip"):
+        if not INITIAL_IS_VIP:
+            tg.send(chat_id, "🔒 Bot đang dùng <b>Token Thường</b> — chỉ hỗ trợ lệnh thường (<code>/buff</code>). Mua <b>Token VIP</b> tại <code>@bonzzvip_bot</code> (<code>/freeapi</code>) để dùng <code>/tiktokvip</code>!", reply_to=in_msg_id)
+            return
         if not is_admin(user_id, OWNER_ID, config):
             tg.send(chat_id, "⛔ Chỉ người được <code>/admin add</code> mới dùng được <code>/tiktokvip</code>. Bạn hãy dùng <code>/buff @username</code> (tab thường) nhé.", reply_to=in_msg_id)
             return
